@@ -369,6 +369,9 @@ private fun ThumbnailSection(vm: MainViewModel) {
     val pickRomFs = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.importGameGraphics(uri)
     }
+    val pickGraphicsFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importGameGraphicsFile(uri)
+    }
     var showHelp by remember { mutableStateOf(false) }
     SmmSection("Coursebot picture") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -391,16 +394,19 @@ private fun ThumbnailSection(vm: MainViewModel) {
             } else {
                 SmallNote(
                     "Sketches are drawn with simple shapes. They can use the game's own graphics instead, " +
-                        "read from your own RomFS dump of the game; see How it works."
+                        "made from your own copy of the game with the PC app; see How it works."
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (vm.thumbnailMode == ThumbnailMode.REAL || vm.thumbnailMode == ThumbnailMode.SKETCH) {
                 if (vm.hasGameGraphics) {
                     SmmButton("Remove game graphics", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = vm::removeGameGraphics)
                 } else {
-                    SmmButton("Use game graphics…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = {
+                    SmmButton("Import graphics file…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = {
+                        pickGraphicsFile.launch(arrayOf("*/*"))
+                    })
+                    SmmButton("Use RomFS folder…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = {
                         pickRomFs.launch(null)
                     })
                 }
@@ -452,10 +458,15 @@ private fun ThumbnailHelpDialog(onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "1. Make a RomFS dump of Super Mario Maker 2 with Eden (long-press the game, or right-click it on PC, and choose Dump RomFS). If your Eden can't do that, dump it on a PC with Eden or Ryujinx and copy the romfs folder to this device, for example into Downloads.\n" +
-                    "2. Tap Use game graphics… and choose the romfs folder in the file picker. For a dump made by Eden on this device, choose Eden in the picker's side menu, then dump → 01009B90006DC000 → romfs. Choosing the folder around it also works.\n" +
-                    "3. Wait while the app copies what it needs (about 20 MB, under a minute).\n" +
-                    "4. Done. You can delete the dump now; sketches keep using the copied graphics.",
+                "Eden on Android can't dump the game's files, so this takes a PC:\n" +
+                    "1. On your PC, dump the RomFS of Super Mario Maker 2: in Eden, right-click the game → Dump RomFS " +
+                    "(choose Full if asked); in Ryujinx, right-click → Extract Data → RomFS.\n" +
+                    "2. In the PC app, under Coursebot picture, click Use game graphics… and choose the romfs folder, " +
+                    "then click Save for phone… This saves smm2-game-graphics.zip (about 20 MB).\n" +
+                    "3. Copy that file to this device (for example into Downloads, by USB or cloud storage), then " +
+                    "tap Import graphics file… here and choose it.\n" +
+                    "4. Done. Sketches now use the game's graphics.\n\n" +
+                    "If you have a whole romfs folder on this device instead, Use RomFS folder… reads it directly.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             SmallNote(

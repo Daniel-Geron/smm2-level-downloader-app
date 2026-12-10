@@ -315,6 +315,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Installs a graphics file saved by the PC app ("Save for phone…"). */
+    fun importGameGraphicsFile(source: Uri) {
+        runTask("Importing the game graphics…") {
+            gameGraphics?.close()
+            gameGraphics = null
+            try {
+                (resolver.openInputStream(source) ?: throw java.io.IOException("Couldn't open that file")).use { GameGraphics.install(it, graphicsFile) }
+            } finally {
+                gameGraphics = GameGraphics.open(graphicsFile)
+                hasGameGraphics = gameGraphics != null
+            }
+            dialog = DialogState.Success("Level sketches will now use the game's own graphics (3D World levels still use simple shapes).")
+        }
+    }
+
     fun removeGameGraphics() {
         gameGraphics?.close()
         gameGraphics = null

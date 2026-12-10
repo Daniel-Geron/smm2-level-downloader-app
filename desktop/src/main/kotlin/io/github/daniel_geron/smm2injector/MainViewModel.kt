@@ -348,6 +348,33 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
         }
     }
 
+    /** Installs a graphics file saved by the PC app ("Save for phone…"). */
+    fun importGameGraphicsFile(source: File) {
+        runTask("Importing the game graphics…") {
+            gameGraphics?.close()
+            gameGraphics = null
+            try {
+                (source.inputStream()).use { GameGraphics.install(it, graphicsFile) }
+            } finally {
+                gameGraphics = GameGraphics.open(graphicsFile)
+                hasGameGraphics = gameGraphics != null
+            }
+            dialog = DialogState.Success("Level sketches will now use the game's own graphics (3D World levels still use simple shapes).")
+        }
+    }
+
+    /** Saves a copy of the imported graphics to [dest], to move them to the Android app. */
+    fun exportGameGraphics(dest: File) {
+        runTask("Saving the game graphics…") {
+            graphicsFile.copyTo(dest, overwrite = true)
+            dialog = DialogState.Success(
+                "Saved ${dest.name}. Copy it to your phone (for example into Downloads), then in the Android " +
+                    "app tap Import graphics file… under Coursebot picture.\n\nThe file has graphics from your " +
+                    "copy of the game, so keep it to yourself."
+            )
+        }
+    }
+
     fun removeGameGraphics() {
         gameGraphics?.close()
         gameGraphics = null

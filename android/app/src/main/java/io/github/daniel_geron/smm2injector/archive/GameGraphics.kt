@@ -6,6 +6,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -161,6 +162,30 @@ class GameGraphics private constructor(private val zip: ZipFile) : Closeable {
                     step()
                 }
             }
+            if (dest.exists() && !dest.delete()) throw IOException("Couldn't replace the old graphics file")
+            if (!tmp.renameTo(dest)) throw IOException("Couldn't save the graphics file")
+        }
+
+        /** Suggested name for a copy of the graphics saved to move them to another device. */
+        const val EXPORT_NAME = "smm2-game-graphics.zip"
+
+        /**
+         * Installs a graphics file saved by another copy of the app (the PC app's "Save for phone…")
+         * as [dest]. Throws if [input] isn't one, or is from a different version.
+         */
+        fun install(input: InputStream, dest: File) {
+            val tmp = File(dest.path + ".tmp")
+            dest.parentFile?.mkdirs()
+            tmp.outputStream().use { input.copyTo(it) }
+            val check = open(tmp)
+            if (check == null) {
+                tmp.delete()
+                throw IOException(
+                    "That isn't a game graphics file from this version of the app. Save it again with " +
+                        "\"Save for phone…\" in the latest PC app."
+                )
+            }
+            check.close()
             if (dest.exists() && !dest.delete()) throw IOException("Couldn't replace the old graphics file")
             if (!tmp.renameTo(dest)) throw IOException("Couldn't save the graphics file")
         }

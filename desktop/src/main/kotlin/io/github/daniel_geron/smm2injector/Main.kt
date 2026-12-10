@@ -2,6 +2,7 @@ package io.github.daniel_geron.smm2injector
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import io.github.daniel_geron.smm2injector.archive.GameGraphics
 import io.github.daniel_geron.smm2injector.archive.ThumbnailMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -352,9 +353,12 @@ private fun ThumbnailSection(vm: MainViewModel) {
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (vm.thumbnailMode == ThumbnailMode.REAL || vm.thumbnailMode == ThumbnailMode.SKETCH) {
                 if (vm.hasGameGraphics) {
+                    SmmButton("Save for phone…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = {
+                        pickExportFile()?.let(vm::exportGameGraphics)
+                    })
                     SmmButton("Remove game graphics", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = vm::removeGameGraphics)
                 } else {
                     SmmButton("Use game graphics…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = {
@@ -412,7 +416,10 @@ private fun ThumbnailHelpDialog(onDismiss: () -> Unit) {
                 "1. Make a RomFS dump of Super Mario Maker 2. In Eden, right-click the game in the game list and choose Dump RomFS (choose Full if asked). In Ryujinx, right-click the game and choose Extract Data → RomFS, then pick a folder to save it in.\n" +
                     "2. Click Use game graphics… and choose the romfs folder. Eden saves it in its data folder, under dump → 01009B90006DC000 → romfs. Choosing the folder around it also works.\n" +
                     "3. Wait while the app copies what it needs (about 20 MB, under a minute).\n" +
-                    "4. Done. You can delete the dump now; sketches keep using the copied graphics.",
+                    "4. Done. You can delete the dump now; sketches keep using the copied graphics.\n" +
+                    "To use them in the Android app too (Eden on Android can't dump the RomFS), click Save for " +
+                    "phone…, copy smm2-game-graphics.zip to your phone and tap Import graphics file… in the app " +
+                    "there. The file has graphics from your copy of the game, so keep it to yourself.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             SmallNote(
@@ -483,6 +490,17 @@ private fun EmulatorSection(vm: MainViewModel, busy: Boolean) {
             }
         }
     }
+}
+
+/** Asks where to save the graphics file for the Android app. */
+private fun pickExportFile(): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "Save the game graphics for the Android app"
+        selectedFile = File(GameGraphics.EXPORT_NAME)
+    }
+    if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return null
+    val file = chooser.selectedFile
+    return if (file.name.endsWith(".zip", ignoreCase = true)) file else File(file.path + ".zip")
 }
 
 /** Asks for the user's RomFS dump of Super Mario Maker 2. */

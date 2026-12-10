@@ -12,7 +12,7 @@ You can also browse an archive of 26.6 million levels (everything uploaded up to
 ![Android App](<GUI Images/Android App.png>)
 
 # Setup
-1) Download `smm2_level_downloader_injector_1.5.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
+1) Download `smm2_level_downloader_injector_1.5.1.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
 2) In Eden, start Super Mario Maker 2 once so the game creates its save, then close Eden completely (swipe it away from recent apps)
 3) Open **SMM2 Level Injector** and tap **Select Eden folder**. The file picker opens on Eden's files; tap **Use this folder**, then **Allow**. If it doesn't open there, tap the ☰ menu in the picker and choose **Eden**
 4) The app finds your Super Mario Maker 2 save automatically
@@ -59,13 +59,20 @@ Every course in Coursebot has a picture. When you inject a level, the app also r
 ## Sketches with the game's graphics (optional)
 The app doesn't include any of Nintendo's graphics, but it can draw sketches with the ones from your own copy of the game: the real tilesets, backgrounds and sprites. They're read once from a RomFS dump and kept in the app's private storage (about 20 MB). Nothing is uploaded anywhere.
 
+**On PC:**
 1) **Dump the game's RomFS:**
-   * **Eden (PC):** right-click Super Mario Maker 2 in the game list → **Dump RomFS** (choose **Full** if asked). The dump goes into Eden's data folder, under `dump/01009B90006DC000/romfs`
-   * **Eden (Android):** long-press the game → **Dump RomFS**, if your Eden version has it. Otherwise dump it on a PC and copy the `romfs` folder to your phone (for example into Downloads)
+   * **Eden:** right-click Super Mario Maker 2 in the game list → **Dump RomFS** (choose **Full** if asked). The dump goes into Eden's data folder, under `dump/01009B90006DC000/romfs`
    * **Ryujinx:** right-click the game → **Extract Data** → **RomFS**, and choose where to save it
-2) In the app, under **Coursebot picture**, tap **Use game graphics…** and choose the `romfs` folder (the folder around it also works). On Android, a dump made by Eden is under **Eden** in the file picker's side menu, then `dump` → `01009B90006DC000` → `romfs`
+2) In the PC app, under **Coursebot picture**, click **Use game graphics…** and choose the `romfs` folder (the folder around it also works)
 3) Wait while the app copies what it needs (under a minute)
 4) That's it. Level sketches, including the ones used for archive levels under **Real thumbnail**, now use the game's graphics. You can delete the dump afterwards
+
+**On Android:** Eden on Android can't dump the RomFS, so the graphics come from the PC app:
+1) Do the PC steps above, then click **Save for phone…** under **Coursebot picture**. This saves `smm2-game-graphics.zip` (about 20 MB)
+2) Copy that file to your phone (USB, cloud storage…), for example into Downloads
+3) In the Android app, under **Coursebot picture**, tap **Import graphics file…** and choose it
+
+The file contains graphics from your copy of the game, so keep it to yourself. If you already have a whole `romfs` folder on your phone, **Use RomFS folder…** reads it directly instead.
 
 This works for Super Mario Bros., Super Mario Bros. 3, Super Mario World and New Super Mario Bros. U levels. Super Mario 3D World uses 3D models instead of sprites, so those levels are still drawn with shapes. **Remove game graphics** deletes the copy.
 
@@ -98,8 +105,8 @@ It then writes the downloaded level as `course_data_XXX.bcd` into that folder. I
 The PC app works like the Android app (same tabs: Download, Archive, Saved and Backups), but you choose which emulator to use: **Eden** or **Ryujinx**.
 
 1) Download one of these from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest):
-    * `SMM2-Level-Downloader-1.2.0.msi`: installer, adds a Start menu shortcut (no admin rights needed)
-    * `SMM2-Level-Downloader-1.2.0-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
+    * `SMM2-Level-Downloader-1.2.1.msi`: installer, adds a Start menu shortcut (no admin rights needed)
+    * `SMM2-Level-Downloader-1.2.1-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
 
     Windows may show a SmartScreen warning because the app isn't signed; click **More info** → **Run anyway**
 2) Start Super Mario Maker 2 in your emulator once so the game creates its save, then close the emulator
