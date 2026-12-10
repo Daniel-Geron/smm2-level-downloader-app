@@ -400,9 +400,17 @@ private fun IntroSection(vm: MainViewModel) {
         if (uri != null) vm.importGameGraphicsFile(uri)
     }
     SmmSection("Game intro") {
+        if (vm.introSkipped) {
+            Text("Intro skip installed in Eden ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
+            vm.introModInfo?.let { SmallNote(it) }
+        } else {
+            Text("Intro skip not installed", color = Smm.Maroon.copy(alpha = 0.6f), fontWeight = FontWeight.ExtraBold)
+        }
         SmallNote(
             when {
-                vm.introSkipped -> "The intro is skipped: Super Mario Maker 2 goes straight to the title screen."
+                vm.introSkipped -> "Super Mario Maker 2 should go straight to the title screen. If the intro still " +
+                    "plays, check that Skip intro is turned on in Eden: long-press the game → Add-ons. Eden must be " +
+                    "fully closed and reopened after installing it."
                 vm.hasIntroLayout -> "Skip the animation that plays every time Super Mario Maker 2 starts, and go " +
                     "straight to the title screen. This adds a small mod to Eden, made from your own copy of the game."
                 else -> "Skip the animation that plays every time Super Mario Maker 2 starts. This needs a file " +
@@ -417,6 +425,19 @@ private fun IntroSection(vm: MainViewModel) {
                 else -> SmmButton("Import graphics file…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = { pickGraphicsFile.launch(arrayOf("*/*")) })
             }
         }
+    }
+}
+
+/** Whether the game graphics file is imported, and whether it has the boot screen for skipping the intro. */
+@Composable
+private fun GameGraphicsStatus(hasGraphics: Boolean, hasIntroLayout: Boolean) {
+    when {
+        hasGraphics && hasIntroLayout -> Text("Game graphics imported ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
+        hasGraphics -> {
+            Text("Game graphics imported ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
+            SmallNote("This file is from an older version and can't skip the intro. Save it again from the latest PC app and import it again.")
+        }
+        else -> Text("No game graphics imported", color = Smm.Maroon.copy(alpha = 0.6f), fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -446,6 +467,7 @@ private fun ThumbnailSection(vm: MainViewModel) {
                 ThumbnailMode.KEEP -> "The slot keeps the old course's picture."
             } + " Opening a level with Make and saving it always gives it the game's own picture."
         )
+        GameGraphicsStatus(vm.hasGameGraphics, vm.hasIntroLayout)
         if (vm.thumbnailMode == ThumbnailMode.REAL || vm.thumbnailMode == ThumbnailMode.SKETCH) {
             if (vm.hasGameGraphics) {
                 SmallNote("Sketches use the game's own graphics, from your RomFS dump (3D World levels use simple shapes).")

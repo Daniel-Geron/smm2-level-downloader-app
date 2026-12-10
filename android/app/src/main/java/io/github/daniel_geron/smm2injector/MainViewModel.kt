@@ -93,6 +93,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether the "Skip intro" mod is installed in Eden. */
     var introSkipped by mutableStateOf(false)
         private set
+    /** Where the mod is in Eden's folder and its size, when it's installed. */
+    var introModInfo by mutableStateOf<String?>(null)
+        private set
 
     /** Shown once, on the first launch. */
     var showWelcome by mutableStateOf(!store.welcomeShown)
@@ -360,13 +363,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun refreshIntroSkip() {
         val uri = treeUri ?: return
         viewModelScope.launch {
-            introSkipped = withContext(Dispatchers.IO) {
-                runCatching {
-                    val tree = SafTree(resolver, uri)
-                    tree.dir(introLayoutDir, create = false)?.let { id -> tree.list(id).any { it.name == introLayoutName } } == true
-                }.getOrDefault(false)
-            }
+            val size = withContext(Dispatchers.IO) { runCatching { introModSize(SafTree(resolver, uri)) }.getOrNull() }
+            showIntroMod(size)
         }
+    }
+
+    /** The installed mod file's size, or null if it isn't there. */
+    private fun introModSize(tree: SafTree): Long? =
+        tree.dir(introLayoutDir, create = false)?.let { id -> tree.list(id).firstOrNull { it.name == introLayoutName }?.size }
+
+    private fun showIntroMod(size: Long?) {
+        introSkipped = size != null
+        introModInfo = size?.let { "${introLayoutDir.joinToString("/")}/$introLayoutName (%.1f MB)".format(it / 1e6) }
     }
 
     /** Installs the mod that skips the game's intro, made from the boot layout in the imported graphics. */
@@ -383,11 +391,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     "Select Eden's folder again and choose that folder itself."
             )
             val dir = tree.dir(introLayoutDir, create = true)!!
-            tree.writeFile(dir, tree.list(dir), introLayoutName, IntroSkip.patch(layout))
-            introSkipped = true
+            val patched = IntroSkip.patch(layout)
+            tree.writeFile(dir, tree.list(dir), introLayoutName, patched)
+            // Check it really landed where Eden looks for it.
+            val size = introModSize(tree)
+            showIntroMod(size)
+            if (size != patched.size.toLong()) throw java.io.IOException(
+                "The mod couldn't be saved in Eden's folder (" + (size?.let { "only $it of ${patched.size} bytes were written" } ?: "the file isn't there") + "). Try again."
+            )
             dialog = DialogState.Success(
                 "Super Mario Maker 2 will now go straight to the title screen. This is a mod called " +
-                    "\"${IntroSkip.MOD_NAME}\" in Eden (Add-ons), so you can also turn it off there."
+                    "\"${IntroSkip.MOD_NAME}\" in Eden (Add-ons), so you can also turn it off there.\n\nIf the intro " +
+                    "still plays, check that it's turned on in Eden: long-press Super Mario Maker 2 → Add-ons."
             )
         }
     }
@@ -398,7 +413,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runTask("Bringing back the intro…") {
             val tree = SafTree(resolver, uri)
             tree.dir(introModDir, create = false)?.let(tree::delete)
-            introSkipped = false
+            showIntroMod(runCatching { introModSize(tree) }.getOrNull())
         }
     }
 

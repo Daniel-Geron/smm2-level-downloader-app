@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.daniel_geron.smm2injector"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.7"
+        versionCode = 11
+        versionName = "1.7.1"
 
         // Release builds always use the public MariOver server. Debug builds can be pointed at a
         // test server with -PapiBaseUrl=http://10.0.2.2:8000/mm2

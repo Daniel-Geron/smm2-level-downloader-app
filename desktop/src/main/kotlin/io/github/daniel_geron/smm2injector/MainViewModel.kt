@@ -95,6 +95,9 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
     /** Whether the "Skip intro" mod is installed in the emulator. */
     var introSkipped by mutableStateOf(false)
         private set
+    /** Where the mod is and its size, when it's installed. */
+    var introModInfo by mutableStateOf<String?>(null)
+        private set
 
     /** Shown once, on the first launch. */
     var showWelcome by mutableStateOf(!store.welcomeShown)
@@ -196,7 +199,13 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
         saveFileNames = emptySet()
         history = store.loadHistory(location)
         if (location != null) refreshSaveFiles()
-        introSkipped = introModFile()?.isFile == true
+        refreshIntroSkip()
+    }
+
+    private fun refreshIntroSkip() {
+        val file = introModFile()?.takeIf { it.isFile }
+        introSkipped = file != null
+        introModInfo = file?.let { "${it.path} (%.1f MB)".format(it.length() / 1e6) }
     }
 
     fun refreshSaveFiles() {
@@ -446,7 +455,7 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
                 ?: throw java.io.IOException("The boot layout wasn't found in that RomFS dump.")
             target.parentFile.mkdirs()
             target.writeBytes(IntroSkip.patch(layout))
-            introSkipped = true
+            refreshIntroSkip()
             dialog = DialogState.Success(
                 "Super Mario Maker 2 will now go straight to the title screen. This is a mod called " +
                     "\"${IntroSkip.MOD_NAME}\" in $emulatorName, so you can also turn it off there.\n\n" +
@@ -460,7 +469,7 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
         val target = introModFile() ?: return
         // The mod's own folder: <mods>/Skip intro, above romfs/Layout.
         target.parentFile?.parentFile?.parentFile?.takeIf { it.name == IntroSkip.MOD_NAME }?.deleteRecursively()
-        introSkipped = target.isFile
+        refreshIntroSkip()
     }
 
     fun useSavedLevel(code: String) {

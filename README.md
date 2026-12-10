@@ -31,7 +31,7 @@ You can also browse an archive of 26.6 million levels (everything uploaded up to
 ![Features](docs/readme/features.jpg)
 
 # Setup
-1) Download `smm2_level_downloader_injector_1.7.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
+1) Download `smm2_level_downloader_injector_1.7.1.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
 2) In Eden, start Super Mario Maker 2 once so the game creates its save, then close Eden completely (swipe it away from recent apps)
 3) Open **SMM2 Level Injector** and tap **Select Eden folder**. The file picker opens on Eden's files; tap **Use this folder**, then **Allow**. If it doesn't open there, tap the ☰ menu in the picker and choose **Eden**
 4) The app finds your Super Mario Maker 2 save automatically
@@ -117,6 +117,8 @@ It works by adding a small mod to the emulator, made from the game's own boot sc
 
 **Bring back intro** removes the mod. It appears as **Skip intro** in the emulator's mod list (Eden: right-click the game → **Configure Game** → **Add-Ons**; Ryujinx: **Manage Mods**), so you can also turn it off there. If you imported the game graphics before version 1.7, import them again (and on Android, save a new file for the phone); older imports don't include the boot screen.
 
+Both apps show whether it worked: **Game graphics imported ✓** under **Coursebot picture**, and **Intro skip installed ✓** under **Game intro**, with where the mod was saved. If it says installed but the intro still plays, check that **Skip intro** is turned on in the emulator's mod list (on Android: long-press the game → **Add-ons**), and fully close and reopen the emulator.
+
 # Empty slots / pre-loaded save
 Super Mario Maker 2 ignores injected levels in slots that are empty in your save, so you can only replace slots that already have a course in them. The app warns you if you pick an empty slot. To fill one, open **Make** in the game and save the empty course into that slot, then inject into it. This is also how to reuse a slot whose course the game removed as damaged.
 
@@ -146,8 +148,8 @@ It then writes the downloaded level as `course_data_XXX.bcd` into that folder. I
 The PC app works like the Android app (same tabs: Download, Archive, Saved and Backups), but you choose which emulator to use: **Eden** or **Ryujinx**.
 
 1) Download one of these from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest):
-    * `SMM2-Level-Downloader-1.4.0.msi`: installer, adds a Start menu shortcut (no admin rights needed)
-    * `SMM2-Level-Downloader-1.4.0-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
+    * `SMM2-Level-Downloader-1.4.1.msi`: installer, adds a Start menu shortcut (no admin rights needed)
+    * `SMM2-Level-Downloader-1.4.1-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
 
     Windows may show a SmartScreen warning because the app isn't signed; click **More info** → **Run anyway**
 2) Start Super Mario Maker 2 in your emulator once so the game creates its save, then close the emulator

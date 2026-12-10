@@ -346,6 +346,13 @@ private fun ThumbnailSection(vm: MainViewModel) {
                 ThumbnailMode.KEEP -> "The slot keeps the old course's picture."
             } + " Opening a level with Make and saving it always gives it the game's own picture."
         )
+        when {
+            vm.hasGameGraphics -> {
+                Text("Game graphics imported ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
+                if (!vm.hasIntroLayout) SmallNote("Imported with an older version, without the boot screen for skipping the intro. Remove and import them again to get it.")
+            }
+            else -> Text("No game graphics imported", color = Smm.Maroon.copy(alpha = 0.6f), fontWeight = FontWeight.ExtraBold)
+        }
         if (vm.thumbnailMode == ThumbnailMode.REAL || vm.thumbnailMode == ThumbnailMode.SKETCH) {
             if (vm.hasGameGraphics) {
                 SmallNote("Sketches use the game's own graphics, from your RomFS dump (3D World levels use simple shapes).")
@@ -380,9 +387,17 @@ private fun ThumbnailSection(vm: MainViewModel) {
 @Composable
 private fun IntroSection(vm: MainViewModel) {
     SmmSection("Game intro") {
+        if (vm.introSkipped) {
+            Text("Intro skip installed in ${vm.emulatorName} ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
+            vm.introModInfo?.let { SmallNote(it) }
+        } else {
+            Text("Intro skip not installed", color = Smm.Maroon.copy(alpha = 0.6f), fontWeight = FontWeight.ExtraBold)
+        }
         SmallNote(
             if (vm.introSkipped) {
-                "The intro is skipped: Super Mario Maker 2 goes straight to the title screen."
+                "Super Mario Maker 2 should go straight to the title screen. If the intro still plays, check " +
+                    "that Skip intro is turned on in ${vm.emulatorName}'s mod list (Eden: right-click the game → " +
+                    "Configure Game → Add-Ons; Ryujinx: Manage Mods)."
             } else {
                 "Skip the animation that plays every time Super Mario Maker 2 starts, and go straight to the " +
                     "title screen. This adds a small mod to ${vm.emulatorName}, made from your own RomFS dump " +
