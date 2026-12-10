@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -22,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -97,6 +100,22 @@ class MainActivity : ComponentActivity() {
             SmmTheme { MainScreen(viewModel()) }
         }
     }
+
+    /** Set by the main screen: switches tabs with the shoulder buttons (-1 for L, +1 for R). */
+    var onShoulderButton: ((Int) -> Unit)? = null
+
+    /** Controller buttons (see Controller.kt): L/R switch tabs, A selects and B goes back. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    onShoulderButton?.invoke(if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1)
+                }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(remapGamepadKey(event))
+    }
 }
 
 private val Tabs = listOf("Download", "Archive", "Saved", "Backups")
@@ -106,6 +125,11 @@ fun MainScreen(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val archiveVm: ArchiveViewModel = viewModel()
     BackHandler(enabled = tab != 0) { tab = 0 }
+    val activity = LocalContext.current as? MainActivity
+    DisposableEffect(activity) {
+        activity?.onShoulderButton = { step -> tab = (tab + step).mod(Tabs.size) }
+        onDispose { activity?.onShoulderButton = null }
+    }
 
     Box(Modifier.fillMaxSize()) {
         SmmFrame(
@@ -167,6 +191,10 @@ private fun WelcomeDialog(onDismiss: () -> Unit) {
         SmallNote(
             "Injected levels also get a Coursebot picture. See Coursebot picture in the Download tab for the " +
                 "options, including drawing it with the game's own graphics from your RomFS dump."
+        )
+        SmallNote(
+            "Using a controller: the D-pad or stick moves the cursor, A selects, B goes back and L/R switch " +
+                "tabs. In text fields, press A to start typing."
         )
     }
 }
@@ -589,11 +617,12 @@ private fun SlotTile(slot: Int, vm: MainViewModel, onPick: (Int) -> Unit) {
     val filled = courseDataName(slot) in vm.saveFileNames
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier
             .height(44.dp)
-            .cursorCorners(pressed)
+            .cursorCorners(pressed || focused)
             .clip(shape)
             .background(if (filled) Color.White else Smm.Cream.copy(alpha = 0.6f))
             .border(1.5.dp, if (filled) Smm.Beige else Smm.Beige.copy(alpha = 0.6f), shape)
@@ -824,9 +853,11 @@ private fun Dialogs(state: DialogState, vm: MainViewModel) {
 
         is DialogState.ConfirmEmptySlot -> ConfirmDialog(
             title = "Slot ${state.slot} is empty",
-            text = "Your save has no course in slot ${state.slot}, so Super Mario Maker 2 will probably " +
-                "ignore the injected level. Save any course into that slot in-game first, or " +
-                "install the pre-loaded save.\n\nInject anyway?",
+            text = "Your save has no course in slot ${state.slot} (it may never have had one, or the game " +
+                "removed a damaged course), so Super Mario Maker 2 will ignore the injected level.\n\n" +
+                "To fill the slot: in the game, open Make and save the empty course into that slot. Then " +
+                "close the emulator and inject again. Or install the pre-loaded save, which fills every " +
+                "slot.\n\nInject anyway?",
             confirm = "Inject anyway",
             onConfirm = { vm.inject(confirmedEmptySlot = true) },
             onDismiss = dismiss,

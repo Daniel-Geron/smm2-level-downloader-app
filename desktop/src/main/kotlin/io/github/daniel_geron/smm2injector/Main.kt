@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -654,11 +655,12 @@ private fun SlotTile(slot: Int, vm: MainViewModel, onPick: (Int) -> Unit) {
     val filled = courseDataName(slot) in vm.saveFileNames
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier
             .height(44.dp)
-            .cursorCorners(pressed)
+            .cursorCorners(pressed || focused)
             .clip(shape)
             .background(if (filled) Color.White else Smm.Cream.copy(alpha = 0.6f))
             .border(1.5.dp, if (filled) Smm.Beige else Smm.Beige.copy(alpha = 0.6f), shape)
@@ -882,9 +884,11 @@ private fun Dialogs(state: DialogState, vm: MainViewModel) {
 
         is DialogState.ConfirmEmptySlot -> ConfirmDialog(
             title = "Slot ${state.slot} is empty",
-            text = "Your save has no course in slot ${state.slot}, so Super Mario Maker 2 will probably " +
-                "ignore the injected level. Save any course into that slot in-game first, or " +
-                "install the pre-loaded save.\n\nInject anyway?",
+            text = "Your save has no course in slot ${state.slot} (it may never have had one, or the game " +
+                "removed a damaged course), so Super Mario Maker 2 will ignore the injected level.\n\n" +
+                "To fill the slot: in the game, open Make and save the empty course into that slot. Then " +
+                "close the emulator and inject again. Or install the pre-loaded save, which fills every " +
+                "slot.\n\nInject anyway?",
             confirm = "Inject anyway",
             onConfirm = { vm.inject(confirmedEmptySlot = true) },
             onDismiss = dismiss,

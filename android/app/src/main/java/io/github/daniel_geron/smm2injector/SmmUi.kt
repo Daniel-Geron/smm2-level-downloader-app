@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -153,7 +166,7 @@ fun SmmTheme(content: @Composable () -> Unit) {
         ),
         typography = typography,
     ) {
-        CompositionLocalProvider(LocalContentColor provides Smm.Maroon, content = content)
+        CompositionLocalProvider(LocalContentColor provides Smm.Maroon) { ProvideControllerMode(content) }
     }
 }
 
@@ -203,11 +216,13 @@ fun SmmButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val controller = LocalControllerMode.current
     val depth = if (small) 3.dp else 4.dp
     val sink = if (pressed && enabled) depth - 1.dp else 0.dp
     Box(
         modifier
-            .cursorCorners(enabled && (highlighted || pressed))
+            .cursorCorners(enabled && ((highlighted && !controller) || pressed || focused))
             .alpha(if (enabled) 1f else 0.45f)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .drawBehind {
@@ -251,9 +266,10 @@ fun SmmCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
     Column(
         modifier
-            .cursorCorners(pressed)
+            .cursorCorners(pressed || (focused && onClick != null))
             .drawBehind {
                 val r = CornerRadius(12.dp.toPx())
                 val d = 3.dp.toPx()
@@ -316,6 +332,7 @@ fun SmmFrame(
             )
             actions()
         }
+        val controller = LocalControllerMode.current
         Row(
             Modifier
                 .fillMaxWidth()
@@ -325,11 +342,13 @@ fun SmmFrame(
         ) {
             tabs.forEachIndexed { i, label ->
                 val selected = i == selectedTab
+                val interaction = remember { MutableInteractionSource() }
+                val focused by interaction.collectIsFocusedAsState()
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .cursorCorners(selected)
+                        .cursorCorners((selected && !controller) || focused)
                         .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
                         .background(if (selected) Smm.Maroon else Smm.YellowLight)
                         .border(
@@ -337,7 +356,7 @@ fun SmmFrame(
                             if (selected) Smm.MaroonDark else Smm.YellowDark,
                             RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp),
                         )
-                        .clickable(role = Role.Tab) { onTab(i) },
+                        .clickable(interaction, indication = null, role = Role.Tab) { onTab(i) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -367,13 +386,16 @@ fun SmmFrame(
 
 @Composable
 private fun BackButton(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Box(
         Modifier
             .size(44.dp)
+            .cursorCorners(focused)
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF7D8696))
             .border(2.dp, Color(0xFFB6BDC9), RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(26.dp))
@@ -383,12 +405,15 @@ private fun BackButton(onClick: () -> Unit) {
 /** The game's black square close button. */
 @Composable
 fun SmmCloseButton(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Box(
         Modifier
             .size(40.dp)
+            .cursorCorners(focused)
             .clip(RoundedCornerShape(8.dp))
             .background(Color.Black)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Filled.Close, "Close", tint = Color.White, modifier = Modifier.size(30.dp))
@@ -398,11 +423,14 @@ fun SmmCloseButton(onClick: () -> Unit) {
 /** The dark rounded info pill from the top of the game's menus ("Courses uploaded 1/32"). */
 @Composable
 fun StatusPill(dot: Color, text: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Row(
         Modifier
+            .cursorCorners(focused)
             .clip(RoundedCornerShape(50))
             .background(Smm.Navy)
-            .clickable(onClick = onClick)
+            .clickable(interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -428,6 +456,7 @@ fun SmmDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
+        DialogGamepadKeys()
         Column(
             Modifier
                 .fillMaxWidth(0.94f)
@@ -481,10 +510,11 @@ fun SmmDialog(
 fun SmmChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(6.dp)
     Row(
         modifier
-            .cursorCorners(pressed)
+            .cursorCorners(pressed || focused)
             .clip(shape)
             .background(if (selected) Smm.Maroon else Color.White)
             .border(1.5.dp, if (selected) Smm.MaroonDark else Smm.Beige, shape)
@@ -525,10 +555,13 @@ fun SmmSelector(label: String, options: List<String>, selected: Int?, allowAll: 
 
 @Composable
 private fun SelectorArrow(pointsLeft: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Canvas(
         Modifier
             .size(38.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .cursorCorners(focused && enabled)
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp)
     ) {
         val w = size.width
@@ -553,10 +586,31 @@ fun SmmTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    // With a controller, moving onto the field doesn't open the keyboard: it stays read-only until
+    // A is pressed, and up/down move on to the next item.
+    val controller = LocalControllerMode.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    var typing by remember { mutableStateOf(false) }
+    LaunchedEffect(typing) { if (typing) keyboard?.show() }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        readOnly = controller && !typing,
+        modifier = modifier
+            .onFocusChanged { if (!it.isFocused) typing = false }
+            .onPreviewKeyEvent { event ->
+                if (!controller || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                    Key.DirectionCenter, Key.Enter, Key.ButtonA -> {
+                        if (typing) keyboard?.show() else typing = true
+                        true
+                    }
+                    else -> false
+                }
+            },
         textStyle = textStyle,
         placeholder = { Text(placeholder, style = textStyle, color = Smm.Maroon.copy(alpha = 0.35f)) },
         visualTransformation = visualTransformation,

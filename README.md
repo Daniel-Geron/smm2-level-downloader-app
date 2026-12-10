@@ -1,18 +1,37 @@
-## DISCLAIMER: Downloading levels by code depends on the [MariOver](https://github.com/TheGreatRambler/MariOver) server. If the server is down or having issues, you can only use levels saved on your device/PC and levels from the [level archive](#level-archive) (uploaded up to February 2022).
-# SMM2 Level Injector for Eden and Ryujinx (Android and PC)
+<div align="center">
+
+<img src="docs/readme/icon.png" width="96" alt="">
+
+# SMM2 Level Injector
+
+**Download any Super Mario Maker 2 level by its code and put it straight into your Coursebot.**<br>
+For the Eden and Ryujinx emulators, on Android and Windows.
+
+[![Latest release](https://img.shields.io/github/v/release/Daniel-Geron/smm2-level-downloader-app?style=flat-square&color=f7c600&label=release)](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Daniel-Geron/smm2-level-downloader-app/total?style=flat-square&color=e4572e)](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases)
+![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows-5b2333?style=flat-square)
+
+[**Download**](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) · [Setup](#setup) · [Level archive](#level-archive) · [Coursebot pictures](#coursebot-pictures) · [Controller support](#controller-support) · [PC app](#pc-app-windows)
+
+<img src="docs/readme/hero.jpg" alt="The PC app and the Android app">
+
+</div>
+
+> [!NOTE]
+> Downloading levels by code depends on the [MariOver](https://github.com/TheGreatRambler/MariOver) server. If the server is down or having issues, you can only use levels saved on your device/PC and levels from the [level archive](#level-archive) (uploaded up to February 2022).
 
 An app, styled after Super Mario Maker 2's menus, that downloads any Super Mario Maker 2 level by its course code and puts it into your Coursebot. Levels placed in "My Courses" can be opened in the editor.
-* **Android:** for the [Eden](https://eden-emu.dev) Switch emulator. Everything happens on your phone; no PC is needed
+* **Android:** for the [Eden](https://eden-emu.dev) Switch emulator. Everything happens on your phone; no PC is needed. Works with a controller on handhelds like the AYN Thor
 * **PC (Windows):** for Eden or Ryujinx, with the same menus and features. See [PC app](#pc-app-windows)
 
 You can also browse an archive of 26.6 million levels (everything uploaded up to February 2022) with search and filters, and inject them without a code or the level server.
 
 **[Download the latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest)** (the Android APK and the PC app are both in it)
 
-![Android App](<GUI Images/Android App.png>)
+![Features](docs/readme/features.jpg)
 
 # Setup
-1) Download `smm2_level_downloader_injector_1.5.2.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
+1) Download `smm2_level_downloader_injector_1.6.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
 2) In Eden, start Super Mario Maker 2 once so the game creates its save, then close Eden completely (swipe it away from recent apps)
 3) Open **SMM2 Level Injector** and tap **Select Eden folder**. The file picker opens on Eden's files; tap **Use this folder**, then **Allow**. If it doesn't open there, tap the ☰ menu in the picker and choose **Eden**
 4) The app finds your Super Mario Maker 2 save automatically
@@ -76,8 +95,20 @@ The file contains graphics from your copy of the game, so keep it to yourself. I
 
 This works for Super Mario Bros., Super Mario Bros. 3, Super Mario World and New Super Mario Bros. U levels. Super Mario 3D World uses 3D models instead of sprites, so those levels are still drawn with shapes. **Remove game graphics** deletes the copy.
 
+# Controller support
+The Android app can be used entirely with a controller, which is handy on Android handhelds like the AYN Thor, Odin or Retroid Pocket. On PC, the same cursor shows which button is selected when you move with Tab and press Enter or Space.
+
+| Button | Action |
+| --- | --- |
+| D-pad / left stick | Move between buttons (the selected one gets the game's yellow cursor) |
+| A | Press the selected button |
+| B | Go back, close a dialog |
+| L / R | Switch tabs |
+
+Text fields don't open the keyboard when you move onto them; press **A** to start typing, and up/down to move on. Touch still works at any time.
+
 # Empty slots / pre-loaded save
-Super Mario Maker 2 ignores injected levels in slots that are empty in your save, so you can only replace slots that already have a course in them. The app warns you if you pick an empty slot.
+Super Mario Maker 2 ignores injected levels in slots that are empty in your save, so you can only replace slots that already have a course in them. The app warns you if you pick an empty slot. To fill one, open **Make** in the game and save the empty course into that slot, then inject into it. This is also how to reuse a slot whose course the game removed as damaged.
 
 **Using the pre-loaded save is recommended.** To make every slot usable, tap **Install pre-loaded save** (in the **Download** tab, or the **Backups** tab). It downloads a save from this repository (~135 MB) that has all 120 "My Courses" and 60 "Downloaded Courses" slots filled, and installs it into Eden. This replaces your SMM2 save (courses and settings) but keeps your Story Mode progress (`quest.dat`); your existing save is backed up first and can be restored from the **Backups** tab.
 
@@ -105,8 +136,8 @@ It then writes the downloaded level as `course_data_XXX.bcd` into that folder. I
 The PC app works like the Android app (same tabs: Download, Archive, Saved and Backups), but you choose which emulator to use: **Eden** or **Ryujinx**.
 
 1) Download one of these from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest):
-    * `SMM2-Level-Downloader-1.2.2.msi`: installer, adds a Start menu shortcut (no admin rights needed)
-    * `SMM2-Level-Downloader-1.2.2-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
+    * `SMM2-Level-Downloader-1.3.0.msi`: installer, adds a Start menu shortcut (no admin rights needed)
+    * `SMM2-Level-Downloader-1.3.0-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
 
     Windows may show a SmartScreen warning because the app isn't signed; click **More info** → **Run anyway**
 2) Start Super Mario Maker 2 in your emulator once so the game creates its save, then close the emulator
