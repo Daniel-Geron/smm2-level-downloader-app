@@ -1,5 +1,8 @@
 package io.github.daniel_geron.smm2injector
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import io.github.daniel_geron.smm2injector.archive.ThumbnailMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -185,6 +188,10 @@ private fun WelcomeDialog(onDismiss: () -> Unit) {
             "Downloading by course ID depends on the MariOver level server. When it's down, you can still " +
                 "use levels saved on this PC and levels from the archive (uploaded up to February 2022)."
         )
+        SmallNote(
+            "Injected levels also get a Coursebot picture. See Coursebot picture in the Download tab for the " +
+                "options, including drawing it with the game's own graphics from your RomFS dump."
+        )
     }
 }
 
@@ -281,6 +288,8 @@ private fun DownloadTab(vm: MainViewModel) {
             SlotStatus(vm)
         }
 
+        ThumbnailSection(vm)
+
         SmmButton(
             "Download & inject",
             enabled = !busy,
@@ -310,6 +319,108 @@ private fun DownloadTab(vm: MainViewModel) {
             },
             onDismiss = { showSlotPicker = false },
         )
+    }
+}
+
+/** What Coursebot shows for an injected level. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThumbnailSection(vm: MainViewModel) {
+    var showHelp by remember { mutableStateOf(false) }
+    SmmSection("Coursebot picture") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThumbnailMode.entries.forEach { option ->
+                SmmChip(option.label, selected = vm.thumbnailMode == option, onClick = { vm.updateThumbnailMode(option) })
+            }
+        }
+        SmallNote(
+            when (vm.thumbnailMode) {
+                ThumbnailMode.REAL -> "The level's own picture from the game. Levels from the archive don't " +
+                    "have one, so they get a level sketch instead."
+                ThumbnailMode.SKETCH -> "A drawing of the start of the level, made from the level itself."
+                ThumbnailMode.CARD -> "The level's name and code."
+                ThumbnailMode.KEEP -> "The slot keeps the old course's picture."
+            } + " Opening a level with Make and saving it always gives it the game's own picture."
+        )
+        if (vm.thumbnailMode == ThumbnailMode.REAL || vm.thumbnailMode == ThumbnailMode.SKETCH) {
+            if (vm.hasGameGraphics) {
+                SmallNote("Sketches use the game's own graphics, from your RomFS dump (3D World levels use simple shapes).")
+            } else {
+                SmallNote(
+                    "Sketches are drawn with simple shapes. They can use the game's own graphics instead, " +
+                        "read from your own RomFS dump of the game; see How it works."
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (vm.thumbnailMode == ThumbnailMode.REAL || vm.thumbnailMode == ThumbnailMode.SKETCH) {
+                if (vm.hasGameGraphics) {
+                    SmmButton("Remove game graphics", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = vm::removeGameGraphics)
+                } else {
+                    SmmButton("Use game graphics…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = {
+                        pickRomFsFolder()?.let(vm::importGameGraphics)
+                    })
+                }
+            }
+            SmmButton("How it works", style = SmmButtonStyle.White, small = true, onClick = { showHelp = true })
+        }
+    }
+    if (showHelp) ThumbnailHelpDialog(onDismiss = { showHelp = false })
+}
+
+/** A guide to the Coursebot picture options and importing the game's graphics. */
+@Composable
+private fun ThumbnailHelpDialog(onDismiss: () -> Unit) {
+    SmmDialog(
+        onDismissRequest = onDismiss,
+        title = "Coursebot pictures",
+        onClose = onDismiss,
+        buttons = { SmmButton("Got it", highlighted = true, modifier = Modifier.weight(1f), onClick = onDismiss) },
+    ) {
+        Text(
+            "Every course in Coursebot has a picture. When a level is injected, the app also writes a picture " +
+                "for it, so the slot doesn't keep showing the old course's. Choose which one under Coursebot picture:",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            "• Real thumbnail: the picture the level has on the level server. Levels from the archive have none " +
+                "(and the server can be down), so those get a level sketch instead.\n" +
+                "• Level sketch: the app draws the first screen of the level from the level itself: ground, " +
+                "blocks, pipes, items and enemies.\n" +
+                "• Name card: the level's name and code on a background matching its theme.\n" +
+                "• Keep old picture: nothing is written; the slot keeps the old course's picture.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        SmmCard(Modifier.fillMaxWidth(), color = Smm.Cream) {
+            Text("Getting the game's own picture", style = MaterialTheme.typography.titleMedium, color = Smm.Orange)
+            Text(
+                "The game makes a new picture whenever a course is saved in the editor. For any injected level:\n" +
+                    "1. In Coursebot, select the level and choose Make.\n" +
+                    "2. Without changing anything, save it into the same slot.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        SmmCard(Modifier.fillMaxWidth(), color = Smm.Cream) {
+            Text("Sketches with the game's graphics", style = MaterialTheme.typography.titleMedium, color = Smm.Orange)
+            Text(
+                "Sketches are drawn with simple shapes unless you let the app use the game's own tiles, " +
+                    "backgrounds and sprites. None of them come with the app: they're read once from your own copy " +
+                    "of the game and kept in the app's storage on this PC.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "1. Make a RomFS dump of Super Mario Maker 2. In Eden, right-click the game in the game list and choose Dump RomFS (choose Full if asked). In Ryujinx, right-click the game and choose Extract Data → RomFS, then pick a folder to save it in.\n" +
+                    "2. Click Use game graphics… and choose the romfs folder. Eden saves it in its data folder, under dump → 01009B90006DC000 → romfs. Choosing the folder around it also works.\n" +
+                    "3. Wait while the app copies what it needs (about 20 MB, under a minute).\n" +
+                    "4. Done. You can delete the dump now; sketches keep using the copied graphics.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            SmallNote(
+                "Works for Super Mario Bros., Super Mario Bros. 3, Super Mario World and New Super Mario Bros. U " +
+                    "levels. Super Mario 3D World uses 3D models, so those levels are still drawn with shapes. " +
+                    "Remove game graphics deletes the copy."
+            )
+        }
     }
 }
 
@@ -372,6 +483,16 @@ private fun EmulatorSection(vm: MainViewModel, busy: Boolean) {
             }
         }
     }
+}
+
+/** Asks for the user's RomFS dump of Super Mario Maker 2. */
+private fun pickRomFsFolder(): File? {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "Select the romfs folder of your Super Mario Maker 2 dump"
+        fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+        isAcceptAllFileFilterUsed = false
+    }
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
 }
 
 /** Asks for the emulator's data folder (or its SMM2 save folder). */

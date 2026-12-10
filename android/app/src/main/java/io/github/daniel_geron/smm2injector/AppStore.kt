@@ -3,6 +3,7 @@ package io.github.daniel_geron.smm2injector
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
+import io.github.daniel_geron.smm2injector.archive.ThumbnailMode
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -44,6 +45,11 @@ class AppStore(private val context: Context) {
     var saveLevels: Boolean
         get() = prefs.getBoolean("save_levels", false)
         set(value) = prefs.edit { putBoolean("save_levels", value) }
+
+    /** What Coursebot shows for levels without a thumbnail (the real one by default). */
+    var thumbnailMode: ThumbnailMode
+        get() = runCatching { ThumbnailMode.valueOf(prefs.getString("thumbnail_mode", null)!!) }.getOrDefault(ThumbnailMode.REAL)
+        set(value) = prefs.edit { putString("thumbnail_mode", value.name) }
 
     /** Whether the first-launch welcome popup has been dismissed. */
     var welcomeShown: Boolean

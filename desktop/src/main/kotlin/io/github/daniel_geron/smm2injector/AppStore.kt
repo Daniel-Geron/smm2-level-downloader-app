@@ -8,6 +8,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import io.github.daniel_geron.smm2injector.archive.ThumbnailMode
 import org.json.JSONObject
 
 data class HistoryEntry(val code: String, val name: String, val time: Long)
@@ -65,6 +66,11 @@ class AppStore {
     var saveLevels: Boolean
         get() = settings.optBoolean("save_levels", false)
         set(value) = edit { put("save_levels", value) }
+
+    /** What Coursebot shows for levels without a thumbnail (the real one by default). */
+    var thumbnailMode: ThumbnailMode
+        get() = runCatching { ThumbnailMode.valueOf(settings.optString("thumbnail_mode")) }.getOrDefault(ThumbnailMode.REAL)
+        set(value) = edit { put("thumbnail_mode", value.name) }
 
     /** Whether the first-launch welcome popup has been dismissed. */
     var welcomeShown: Boolean

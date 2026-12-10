@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import io.github.daniel_geron.smm2injector.archive.RomFs
 import java.io.FileNotFoundException
 import java.io.IOException
 
@@ -127,6 +128,29 @@ class SafTree(private val resolver: ContentResolver, val treeUri: Uri) {
             }
         }
         return found
+    }
+
+    /** Reads a Super Mario Maker 2 RomFS dump in this tree: the romfs folder itself, or a folder around it. */
+    fun romFs(): RomFs {
+        fun child(dirId: String, name: String) =
+            runCatching { list(dirId) }.getOrDefault(emptyList()).firstOrNull { it.isDir && it.name.equals(name, ignoreCase = true) }
+        val candidates = listOf(emptyList(), listOf("romfs"), listOf(SMM2_TITLE_ID, "romfs"), listOf("dump", SMM2_TITLE_ID, "romfs"))
+        val root = candidates.firstNotNullOfOrNull { path ->
+            var id: String? = rootDocId
+            for (name in path) id = id?.let { child(it, name)?.id }
+            id?.takeIf { child(it, "Model") != null }
+        } ?: rootDocId
+        // Folder path inside the dump -> (file name -> document id), listed once each.
+        val dirs = HashMap<String, Map<String, String>>()
+        fun entries(dir: String): Map<String, String> = dirs[dir] ?: run {
+            val id = if (dir.isEmpty()) root else entries(dir.substringBeforeLast('/', ""))[dir.substringAfterLast('/')]
+            val map = id?.let { runCatching { list(it).associate { e -> e.name to e.id } }.getOrNull() } ?: emptyMap()
+            dirs[dir] = map
+            map
+        }
+        return RomFs { path ->
+            entries(path.substringBeforeLast('/', ""))[path.substringAfterLast('/')]?.let { runCatching { readFile(it) }.getOrNull() }
+        }
     }
 
     fun readFile(docId: String): ByteArray =

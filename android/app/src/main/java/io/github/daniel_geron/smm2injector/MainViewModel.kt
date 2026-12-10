@@ -14,8 +14,10 @@ import androidx.lifecycle.viewModelScope
 import io.github.daniel_geron.smm2injector.archive.ArchiveLevel
 import io.github.daniel_geron.smm2injector.archive.CourseCode
 import io.github.daniel_geron.smm2injector.archive.CourseCrypto
+import io.github.daniel_geron.smm2injector.archive.GameGraphics
 import io.github.daniel_geron.smm2injector.archive.LevelArchive
 import io.github.daniel_geron.smm2injector.archive.LevelNames
+import io.github.daniel_geron.smm2injector.archive.ThumbnailMode
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -73,6 +75,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var saveLevels by mutableStateOf(store.saveLevels)
+        private set
+
+    var thumbnailMode by mutableStateOf(store.thumbnailMode)
+        private set
+
+    /** The game's graphics imported from the user's RomFS dump, used for level sketches. */
+    private val graphicsFile = java.io.File(app.filesDir, "game-graphics.zip")
+    private var gameGraphics: GameGraphics? = GameGraphics.open(graphicsFile)
+    var hasGameGraphics by mutableStateOf(gameGraphics != null)
         private set
 
     /** Shown once, on the first launch. */
@@ -279,6 +290,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.saveLevels = enabled
     }
 
+    fun updateThumbnailMode(value: ThumbnailMode) {
+        thumbnailMode = value
+        store.thumbnailMode = value
+    }
+
+    /** Reads the game's graphics from [uri], a folder with the user's RomFS dump (or one around it). */
+    fun importGameGraphics(uri: Uri) {
+        runTask("Reading the game's graphics…") {
+            gameGraphics?.close()
+            gameGraphics = null
+            try {
+                GameGraphics.import(SafTree(resolver, uri).romFs(), graphicsFile) { done, total ->
+                    busyMessage = "Reading the game's graphics… ${done * 100 / total}%"
+                }
+            } finally {
+                gameGraphics = GameGraphics.open(graphicsFile)
+                hasGameGraphics = gameGraphics != null
+            }
+            dialog = DialogState.Success(
+                "Level sketches will now use the game's own graphics (3D World levels still use simple shapes). " +
+                    "You can delete the RomFS dump now if you like; the graphics were copied into the app."
+            )
+        }
+    }
+
+    fun removeGameGraphics() {
+        gameGraphics?.close()
+        gameGraphics = null
+        graphicsFile.delete()
+        hasGameGraphics = false
+    }
+
     fun useSavedLevel(code: String) {
         codeInput = code
         lookUpLevel()
@@ -364,11 +407,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (saveLevels) cache.saveInfo(code, json)
                     }.let { MariOverApi.parseLevelInfo(code, it) }
                 }.getOrNull()
-            // The archive has no thumbnails, so without a saved or server one the slot keeps its old picture.
-            val thumbJpeg = previewThumb?.takeIf { it.first == code }?.second
+            // The level's real thumbnail, if that's what the user wants and there is one (the archive has none).
+            val mode = thumbnailMode
+            val thumbJpeg = if (mode != ThumbnailMode.REAL) null else previewThumb?.takeIf { it.first == code }?.second
                 ?: cache.thumbnail(code)
                 ?: if (serverOnline) MariOverApi.fetchThumbnail(code) else null
-            val thumbFile = thumbJpeg?.let(CourseCrypto::encryptThumbnail)
+            // Otherwise a drawn one: the user's pick, or a sketch when there's no real thumbnail.
+            val drawMode = if (mode == ThumbnailMode.REAL) ThumbnailMode.SKETCH.takeIf { thumbJpeg == null } else mode
+            val drawn = drawMode?.let { m ->
+                runCatching { ThumbnailImage.generate(m, CourseCrypto.decrypt(data), code, gameGraphics) }.getOrNull()
+            }
+            val thumbFile = (thumbJpeg ?: drawn)?.let(CourseCrypto::encryptThumbnail)
             if (saveLevels) {
                 if (cache.data(code) == null) cache.saveData(code, data)
                 if (thumbJpeg != null && cache.thumbnail(code) == null) cache.saveThumbnail(code, thumbJpeg)
@@ -399,8 +448,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dialog = DialogState.Success(
                 "\"${info?.name ?: code}\" is now in slot $slot ($where).\n\n" +
                     "Open Super Mario Maker 2 in Eden and go to Coursebot to find it." +
-                    if (thumbFile == null) "\n\nNo thumbnail was available, so Coursebot still shows the old course's picture." else ""
+                    thumbnailNote(mode, thumbFile != null, drawn != null)
             )
+        }
+    }
+
+    private fun thumbnailNote(mode: ThumbnailMode, written: Boolean, drawn: Boolean): String {
+        val makeTip = " To get the game's own picture, open the level with Make in Coursebot and save it."
+        return when {
+            mode == ThumbnailMode.KEEP -> ""
+            !written -> "\n\nThe picture couldn't be made, so Coursebot still shows the old course's picture."
+            mode == ThumbnailMode.REAL && drawn ->
+                "\n\nThis level's thumbnail isn't available (levels from the archive have none), so Coursebot shows a sketch of the level instead." + makeTip
+            else -> ""
         }
     }
 
