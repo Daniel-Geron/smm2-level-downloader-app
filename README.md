@@ -12,7 +12,7 @@ You can also browse an archive of 26.6 million levels (everything uploaded up to
 ![Android App](<GUI Images/Android App.png>)
 
 # Setup
-1) Download `smm2_level_downloader_injector_1.3.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
+1) Download `smm2_level_downloader_injector_1.4.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
 2) In Eden, start Super Mario Maker 2 once so the game creates its save, then close Eden completely (swipe it away from recent apps)
 3) Open **SMM2 Level Injector** and tap **Select Eden folder**. The file picker opens on Eden's files; tap **Use this folder**, then **Allow**. If it doesn't open there, tap the ☰ menu in the picker and choose **Eden**
 4) The app finds your Super Mario Maker 2 save automatically
@@ -42,7 +42,7 @@ Open the **Archive** tab to scroll through levels without needing a code. It use
 3) Tap a level to see its details and description, then **Inject…** it into a slot. The level itself is fetched from the archive when you inject it, a few KB per level
 4) **Optional:** **Download full archive** (85 GB) so levels can be injected with no internet at all. You can choose internal storage or an SD card
 
-The archive has no thumbnails or maker names. The level server isn't involved at any point, so the archive keeps working while the server is down.
+The archive has no thumbnails or maker names, so archive levels keep the slot's old Coursebot picture. The level server isn't involved at any point, so the archive keeps working while the server is down.
 
 # Empty slots / pre-loaded save
 Super Mario Maker 2 ignores injected levels in slots that are empty in your save, so you can only replace slots that already have a course in them. The app warns you if you pick an empty slot.
@@ -50,16 +50,16 @@ Super Mario Maker 2 ignores injected levels in slots that are empty in your save
 **Using the pre-loaded save is recommended.** To make every slot usable, tap **Install pre-loaded save** (in the **Download** tab, or the **Backups** tab). It downloads a save from this repository (~135 MB) that has all 120 "My Courses" and 60 "Downloaded Courses" slots filled, and installs it into Eden. This replaces your SMM2 save (courses and settings) but keeps your Story Mode progress (`quest.dat`); your existing save is backed up first and can be restored from the **Backups** tab.
 
 # Known limitations
-Only the **level data** is replaced, not the **level metadata**. As a result:
-* The thumbnail in Coursebot is still the one from the course that used to be in that slot
+The level and its Coursebot thumbnail are replaced, but not the rest of the **level metadata**. As a result:
 * Level statistics and the maker are not carried over from the downloaded level
+* Levels from the archive have no thumbnail, so (unless you've previewed or saved the level while the server was up) Coursebot keeps the picture of the course that used to be in that slot
 
 Downloading by code depends on the MariOver server, which sometimes goes down. Levels saved on your device and levels in the archive still work when it's down.
 
 # How it works
 Levels are downloaded through TheGreatRambler's [MariOver API](https://github.com/TheGreatRambler/MariOver).
 
-The archive stores levels decrypted, so the app re-encrypts each one into a course file the game accepts, using the same format and keys as the game. The archive files are Parquet files on Hugging Face. The app reads them with HTTP range requests, so it only downloads the parts it needs.
+The archive stores levels decrypted, so the app re-encrypts each one into a course file the game accepts, using the same format and keys as the game. Coursebot thumbnails (`course_thumb_XXX.btl`) are encrypted the same way with a different key, so the app also writes the level's thumbnail from MariOver. The archive files are Parquet files on Hugging Face. The app reads them with HTTP range requests, so it only downloads the parts it needs.
 
 Android doesn't let apps read other apps' private folders directly, but Eden exposes its files through Android's file picker (the "Eden" entry). The app asks for access to that folder once, then looks for the Super Mario Maker 2 save, which Eden keeps in one of these places:
 * `nand/user/save/0000000000000000/<user id>/01009B90006DC000/`
@@ -73,8 +73,8 @@ It then writes the downloaded level as `course_data_XXX.bcd` into that folder. I
 The PC app works like the Android app (same tabs: Download, Archive, Saved and Backups), but you choose which emulator to use: **Eden** or **Ryujinx**.
 
 1) Download one of these from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest):
-    * `SMM2-Level-Downloader-1.0.1.msi`: installer, adds a Start menu shortcut (no admin rights needed)
-    * `SMM2-Level-Downloader-1.0.1-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
+    * `SMM2-Level-Downloader-1.1.0.msi`: installer, adds a Start menu shortcut (no admin rights needed)
+    * `SMM2-Level-Downloader-1.1.0-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
 
     Windows may show a SmartScreen warning because the app isn't signed; click **More info** → **Run anyway**
 2) Start Super Mario Maker 2 in your emulator once so the game creates its save, then close the emulator

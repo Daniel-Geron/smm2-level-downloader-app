@@ -13,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.daniel_geron.smm2injector.archive.ArchiveLevel
 import io.github.daniel_geron.smm2injector.archive.CourseCode
+import io.github.daniel_geron.smm2injector.archive.CourseCrypto
 import io.github.daniel_geron.smm2injector.archive.LevelArchive
 import io.github.daniel_geron.smm2injector.archive.LevelNames
 import org.json.JSONArray
@@ -191,6 +192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 recordServerStatus(MariOverApi.ServerStatus.ONLINE)
                 levelInfo = MariOverApi.parseLevelInfo(code, json)
                 val thumb = MariOverApi.fetchThumbnail(code)
+                previewThumb = thumb?.let { code to it }
                 if (saveLevels) {
                     cache.saveInfo(code, json)
                     thumb?.let { cache.saveThumbnail(code, it) }
@@ -300,6 +302,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Set when injecting from the archive browser, so the archive is used instead of MariOver. */
     private var pendingArchiveLevel: ArchiveLevel? = null
 
+    /** The JPEG of the last previewed level (code to image), reused for its Coursebot thumbnail. */
+    private var previewThumb: Pair<String, ByteArray>? = null
+
     fun injectFromArchive(level: ArchiveLevel, slot: Int) {
         codeInput = level.code
         slotInput = slot.toString()
@@ -332,6 +337,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runTask("Downloading ${MariOverApi.formatCode(code)}…") {
             val fromArchive = pendingArchiveLevel?.takeIf { it.code == code }
             pendingArchiveLevel = null
+            var serverOnline = false
             // A saved copy is identical to the server's (levels can't change after upload), so use it first.
             val data = cache.data(code)
                 ?: fromArchive?.let {
@@ -339,7 +345,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     archive.courseFile(it.dataId) ?: throw IOException("This level isn't in the archive.")
                 }
                 ?: try {
-                    MariOverApi.fetchLevelData(code).also { recordServerStatus(MariOverApi.ServerStatus.ONLINE) }
+                    MariOverApi.fetchLevelData(code).also {
+                        serverOnline = true
+                        recordServerStatus(MariOverApi.ServerStatus.ONLINE)
+                    }
                 } catch (e: MariOverApi.ServerDownException) {
                     recordServerStatus(e.status)
                     busyMessage = "Server is down, checking the 2022 level archive…"
@@ -355,22 +364,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (saveLevels) cache.saveInfo(code, json)
                     }.let { MariOverApi.parseLevelInfo(code, it) }
                 }.getOrNull()
+            // The archive has no thumbnails, so without a saved or server one the slot keeps its old picture.
+            val thumbJpeg = previewThumb?.takeIf { it.first == code }?.second
+                ?: cache.thumbnail(code)
+                ?: if (serverOnline) MariOverApi.fetchThumbnail(code) else null
+            val thumbFile = thumbJpeg?.let(CourseCrypto::encryptThumbnail)
             if (saveLevels) {
                 if (cache.data(code) == null) cache.saveData(code, data)
-                if (fromArchive == null && cache.thumbnail(code) == null) {
-                    MariOverApi.fetchThumbnail(code)?.let { cache.saveThumbnail(code, it) }
-                }
+                if (thumbJpeg != null && cache.thumbnail(code) == null) cache.saveThumbnail(code, thumbJpeg)
                 savedLevels = cache.list()
             }
 
             busyMessage = "Writing to slot $slot…"
             val tree = SafTree(resolver, uri!!)
             val files = tree.list(location!!.docId)
-            files.firstOrNull { !it.isDir && it.name == fileName }?.let { old ->
-                val oldData = tree.readFile(old.id)
-                store.createBackup("Slot $slot before injecting $code") { write -> write(fileName, oldData) }
+            val thumbName = courseThumbName(slot)
+            val toBackUp = files.filter {
+                !it.isDir && (it.name == fileName || (thumbFile != null && it.name == thumbName))
+            }
+            if (toBackUp.isNotEmpty()) {
+                val oldFiles = toBackUp.map { it.name to tree.readFile(it.id) }
+                store.createBackup("Slot $slot before injecting $code") { write ->
+                    oldFiles.forEach { (name, bytes) -> write(name, bytes) }
+                }
             }
             tree.writeFile(location.docId, files, fileName, data)
+            thumbFile?.let { tree.writeFile(location.docId, files, thumbName, it) }
 
             store.recordInjection(slot, HistoryEntry(code, info?.name ?: code, System.currentTimeMillis()))
             history = store.loadHistory()
@@ -379,7 +398,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val where = if (slot < MY_COURSES_SLOTS) "My Courses" else "Downloaded Courses"
             dialog = DialogState.Success(
                 "\"${info?.name ?: code}\" is now in slot $slot ($where).\n\n" +
-                    "Open Super Mario Maker 2 in Eden and go to Coursebot to find it."
+                    "Open Super Mario Maker 2 in Eden and go to Coursebot to find it." +
+                    if (thumbFile == null) "\n\nNo thumbnail was available, so Coursebot still shows the old course's picture." else ""
             )
         }
     }

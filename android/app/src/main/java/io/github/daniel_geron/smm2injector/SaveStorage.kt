@@ -17,6 +17,7 @@ const val MY_COURSES_SLOTS = 120
 const val TOTAL_SLOTS = 180
 
 fun courseDataName(slot: Int) = "course_data_%03d.bcd".format(slot)
+fun courseThumbName(slot: Int) = "course_thumb_%03d.btl".format(slot)
 
 /** Eden builds whose DocumentsProvider exposes the emulator's files (authority = "<package>.user"). */
 val EDEN_PACKAGES = listOf(

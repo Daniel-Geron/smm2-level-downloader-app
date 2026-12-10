@@ -159,7 +159,7 @@ class AppStore {
 
         val PRELOADED_SAVE_FILES: List<String> = buildList {
             for (i in 0 until TOTAL_SLOTS) add(courseDataName(i))
-            for (i in 0 until TOTAL_SLOTS) add("course_thumb_%03d.btl".format(i))
+            for (i in 0 until TOTAL_SLOTS) add(courseThumbName(i))
             for (i in 0 until MY_COURSES_SLOTS) add("course_replay_%03d.dat".format(i))
             // quest.dat (Story Mode progress) is left out so the player's own progress is kept; the
             // game creates it if it's missing. It stays in the repo for older app versions.

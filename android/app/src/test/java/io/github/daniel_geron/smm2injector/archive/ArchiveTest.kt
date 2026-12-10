@@ -25,6 +25,40 @@ class CourseCodeTest {
     }
 }
 
+/** Uses the repo's pre-loaded save, whose files were written by the game. */
+class SaveFileCryptoTest {
+    private val thumb = File("../../Pre-loaded Save/Emulator/course_thumb_000.btl")
+    private val course = File("../../Pre-loaded Save/Emulator/course_data_000.bcd")
+
+    @Test
+    fun decryptsAndReEncryptsGameCourses() {
+        assumeTrue("pre-loaded save not available", course.exists())
+        val decrypted = CourseCrypto.decrypt(course.readBytes())
+        val file = CourseCrypto.encrypt(decrypted)
+        assertEquals(CourseCrypto.FILE_SIZE, file.size)
+        assertArrayEquals(course.readBytes().copyOf(0x10), file.copyOf(0x10)) // same header and CRC
+        assertArrayEquals(decrypted, CourseCrypto.decrypt(file))
+    }
+
+    @Test
+    fun decryptsAndReEncryptsGameThumbnails() {
+        assumeTrue("pre-loaded save not available", thumb.exists())
+        val jpeg = CourseCrypto.decryptThumbnail(thumb.readBytes())
+        assertEquals(CourseCrypto.THUMBNAIL_SIZE, jpeg.size)
+        assertArrayEquals(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()), jpeg.copyOf(3))
+        val file = CourseCrypto.encryptThumbnail(jpeg)!!
+        assertEquals(CourseCrypto.THUMBNAIL_FILE_SIZE, file.size)
+        assertArrayEquals(jpeg, CourseCrypto.decryptThumbnail(file))
+    }
+
+    @Test
+    fun rejectsNonJpegsAndOversizedImages() {
+        assertNull(CourseCrypto.encryptThumbnail(ByteArray(1000)))
+        val huge = ByteArray(CourseCrypto.THUMBNAIL_SIZE + 1).also { it[0] = 0xFF.toByte(); it[1] = 0xD8.toByte() }
+        assertNull(CourseCrypto.encryptThumbnail(huge))
+    }
+}
+
 /** These use real files; run with -PtestDataDir=<folder>. */
 class ArchiveFileTest {
     private val dir = File(System.getProperty("testDataDir").orEmpty())

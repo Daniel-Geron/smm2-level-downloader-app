@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import io.github.daniel_geron.smm2injector.archive.ArchiveLevel
 import io.github.daniel_geron.smm2injector.archive.CourseCode
+import io.github.daniel_geron.smm2injector.archive.CourseCrypto
 import io.github.daniel_geron.smm2injector.archive.LevelArchive
 import io.github.daniel_geron.smm2injector.archive.LevelNames
 import org.json.JSONArray
@@ -221,6 +222,7 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
                 recordServerStatus(MariOverApi.ServerStatus.ONLINE)
                 levelInfo = MariOverApi.parseLevelInfo(code, json)
                 val thumb = MariOverApi.fetchThumbnail(code)
+                previewThumb = thumb?.let { code to it }
                 if (saveLevels) {
                     cache.saveInfo(code, json)
                     thumb?.let { cache.saveThumbnail(code, it) }
@@ -330,6 +332,9 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
     /** Set when injecting from the archive browser, so the archive is used instead of MariOver. */
     private var pendingArchiveLevel: ArchiveLevel? = null
 
+    /** The JPEG of the last previewed level (code to image), reused for its Coursebot thumbnail. */
+    private var previewThumb: Pair<String, ByteArray>? = null
+
     fun injectFromArchive(level: ArchiveLevel, slot: Int) {
         codeInput = level.code
         slotInput = slot.toString()
@@ -364,6 +369,7 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
         runTask("Downloading ${MariOverApi.formatCode(code)}…") {
             val fromArchive = pendingArchiveLevel?.takeIf { it.code == code }
             pendingArchiveLevel = null
+            var serverOnline = false
             // A saved copy is identical to the server's (levels can't change after upload), so use it first.
             val data = cache.data(code)
                 ?: fromArchive?.let {
@@ -371,7 +377,10 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
                     archive.courseFile(it.dataId) ?: throw IOException("This level isn't in the archive.")
                 }
                 ?: try {
-                    MariOverApi.fetchLevelData(code).also { recordServerStatus(MariOverApi.ServerStatus.ONLINE) }
+                    MariOverApi.fetchLevelData(code).also {
+                        serverOnline = true
+                        recordServerStatus(MariOverApi.ServerStatus.ONLINE)
+                    }
                 } catch (e: MariOverApi.ServerDownException) {
                     recordServerStatus(e.status)
                     busyMessage = "Server is down, checking the 2022 level archive…"
@@ -387,21 +396,30 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
                         if (saveLevels) cache.saveInfo(code, json)
                     }.let { MariOverApi.parseLevelInfo(code, it) }
                 }.getOrNull()
+            // The archive has no thumbnails, so without a saved or server one the slot keeps its old picture.
+            val thumbJpeg = previewThumb?.takeIf { it.first == code }?.second
+                ?: cache.thumbnail(code)
+                ?: if (serverOnline) MariOverApi.fetchThumbnail(code) else null
+            val thumbFile = thumbJpeg?.let(CourseCrypto::encryptThumbnail)
             if (saveLevels) {
                 if (cache.data(code) == null) cache.saveData(code, data)
-                if (fromArchive == null && cache.thumbnail(code) == null) {
-                    MariOverApi.fetchThumbnail(code)?.let { cache.saveThumbnail(code, it) }
-                }
+                if (thumbJpeg != null && cache.thumbnail(code) == null) cache.saveThumbnail(code, thumbJpeg)
                 savedLevels = cache.list()
             }
 
             busyMessage = "Writing to slot $slot…"
             val folder = SaveFolder(location!!)
-            if (fileName in folder.list()) {
-                val oldData = folder.readFile(fileName)
-                store.createBackup("$emulatorName · slot $slot before injecting ${MariOverApi.formatCode(code)}") { write -> write(fileName, oldData) }
+            val thumbName = courseThumbName(slot)
+            val existing = folder.list()
+            val toBackUp = listOfNotNull(fileName, thumbName.takeIf { thumbFile != null }).filter { it in existing }
+            if (toBackUp.isNotEmpty()) {
+                val oldFiles = toBackUp.map { it to folder.readFile(it) }
+                store.createBackup("$emulatorName · slot $slot before injecting ${MariOverApi.formatCode(code)}") { write ->
+                    oldFiles.forEach { (name, bytes) -> write(name, bytes) }
+                }
             }
             folder.writeFile(fileName, data)
+            thumbFile?.let { folder.writeFile(thumbName, it) }
 
             store.recordInjection(location, slot, HistoryEntry(code, info?.name ?: code, System.currentTimeMillis()))
             history = store.loadHistory(location)
@@ -410,7 +428,8 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
             val where = if (slot < MY_COURSES_SLOTS) "My Courses" else "Downloaded Courses"
             dialog = DialogState.Success(
                 "\"${info?.name ?: code}\" is now in slot $slot ($where).\n\n" +
-                    "Open Super Mario Maker 2 in $emulatorName and go to Coursebot to find it."
+                    "Open Super Mario Maker 2 in $emulatorName and go to Coursebot to find it." +
+                    if (thumbFile == null) "\n\nNo thumbnail was available, so Coursebot still shows the old course's picture." else ""
             )
         }
     }
