@@ -12,7 +12,7 @@ You can also browse an archive of 26.6 million levels (everything uploaded up to
 ![Android App](<GUI Images/Android App.png>)
 
 # Setup
-1) Download `smm2_level_downloader_injector_1.5.1.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
+1) Download `smm2_level_downloader_injector_1.5.2.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
 2) In Eden, start Super Mario Maker 2 once so the game creates its save, then close Eden completely (swipe it away from recent apps)
 3) Open **SMM2 Level Injector** and tap **Select Eden folder**. The file picker opens on Eden's files; tap **Use this folder**, then **Allow**. If it doesn't open there, tap the ☰ menu in the picker and choose **Eden**
 4) The app finds your Super Mario Maker 2 save automatically
@@ -91,7 +91,7 @@ Downloading by code depends on the MariOver server, which sometimes goes down. L
 # How it works
 Levels are downloaded through TheGreatRambler's [MariOver API](https://github.com/TheGreatRambler/MariOver).
 
-The archive stores levels decrypted, so the app re-encrypts each one into a course file the game accepts, using the same format and keys as the game. Coursebot thumbnails (`course_thumb_XXX.btl`) are encrypted the same way with a different key, so the app also writes the level's thumbnail from MariOver, or the picture it drew. Level sketches with the game's graphics are drawn from the course data (ground tiles and objects) using textures the app reads from your RomFS dump: it decompresses the game's zstd and SARC packs and decodes the BNTX textures (Switch tiling, BC1/BC3/BC7) itself. The archive files are Parquet files on Hugging Face. The app reads them with HTTP range requests, so it only downloads the parts it needs.
+The archive stores levels decrypted, so the app re-encrypts each one into a course file the game accepts, using the same format and keys as the game. Coursebot thumbnails (`course_thumb_XXX.btl`) are encrypted the same way with a different key, and also carry an HMAC-SHA256 of the picture that the game checks, so the app also writes the level's thumbnail from MariOver, or the picture it drew. Level sketches with the game's graphics are drawn from the course data (ground tiles and objects) using textures the app reads from your RomFS dump: it decompresses the game's zstd and SARC packs and decodes the BNTX textures (Switch tiling, BC1/BC3/BC7) itself. The archive files are Parquet files on Hugging Face. The app reads them with HTTP range requests, so it only downloads the parts it needs.
 
 Android doesn't let apps read other apps' private folders directly, but Eden exposes its files through Android's file picker (the "Eden" entry). The app asks for access to that folder once, then looks for the Super Mario Maker 2 save, which Eden keeps in one of these places:
 * `nand/user/save/0000000000000000/<user id>/01009B90006DC000/`
@@ -105,8 +105,8 @@ It then writes the downloaded level as `course_data_XXX.bcd` into that folder. I
 The PC app works like the Android app (same tabs: Download, Archive, Saved and Backups), but you choose which emulator to use: **Eden** or **Ryujinx**.
 
 1) Download one of these from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest):
-    * `SMM2-Level-Downloader-1.2.1.msi`: installer, adds a Start menu shortcut (no admin rights needed)
-    * `SMM2-Level-Downloader-1.2.1-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
+    * `SMM2-Level-Downloader-1.2.2.msi`: installer, adds a Start menu shortcut (no admin rights needed)
+    * `SMM2-Level-Downloader-1.2.2-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
 
     Windows may show a SmartScreen warning because the app isn't signed; click **More info** → **Run anyway**
 2) Start Super Mario Maker 2 in your emulator once so the game creates its save, then close the emulator

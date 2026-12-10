@@ -7,6 +7,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -43,18 +44,23 @@ class SaveFileCryptoTest {
     @Test
     fun decryptsAndReEncryptsGameThumbnails() {
         assumeTrue("pre-loaded save not available", thumb.exists())
-        val jpeg = CourseCrypto.decryptThumbnail(thumb.readBytes())
-        assertEquals(CourseCrypto.THUMBNAIL_SIZE, jpeg.size)
-        assertArrayEquals(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()), jpeg.copyOf(3))
+        val plain = CourseCrypto.decryptThumbnail(thumb.readBytes())
+        assertEquals(CourseCrypto.THUMBNAIL_SIZE, plain.size)
+        assertArrayEquals(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()), plain.copyOf(3))
+        // The game's own thumbnail carries the HMAC trailer the game checks; ours must too.
+        assertTrue(CourseCrypto.thumbnailTrailerValid(plain))
+        val jpeg = plain.copyOf(CourseCrypto.THUMBNAIL_JPEG_SIZE)
         val file = CourseCrypto.encryptThumbnail(jpeg)!!
         assertEquals(CourseCrypto.THUMBNAIL_FILE_SIZE, file.size)
-        assertArrayEquals(jpeg, CourseCrypto.decryptThumbnail(file))
+        val again = CourseCrypto.decryptThumbnail(file)
+        assertArrayEquals(jpeg, again.copyOf(CourseCrypto.THUMBNAIL_JPEG_SIZE))
+        assertTrue(CourseCrypto.thumbnailTrailerValid(again))
     }
 
     @Test
     fun rejectsNonJpegsAndOversizedImages() {
         assertNull(CourseCrypto.encryptThumbnail(ByteArray(1000)))
-        val huge = ByteArray(CourseCrypto.THUMBNAIL_SIZE + 1).also { it[0] = 0xFF.toByte(); it[1] = 0xD8.toByte() }
+        val huge = ByteArray(CourseCrypto.THUMBNAIL_JPEG_SIZE + 1).also { it[0] = 0xFF.toByte(); it[1] = 0xD8.toByte() }
         assertNull(CourseCrypto.encryptThumbnail(huge))
     }
 }

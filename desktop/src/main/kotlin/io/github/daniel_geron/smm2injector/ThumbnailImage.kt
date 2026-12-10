@@ -64,7 +64,7 @@ object ThumbnailImage {
             } finally {
                 writer.dispose()
             }
-            if (out.size() <= CourseCrypto.THUMBNAIL_SIZE) return out.toByteArray()
+            if (out.size() <= CourseCrypto.THUMBNAIL_JPEG_SIZE) return out.toByteArray()
         }
         return null
     }

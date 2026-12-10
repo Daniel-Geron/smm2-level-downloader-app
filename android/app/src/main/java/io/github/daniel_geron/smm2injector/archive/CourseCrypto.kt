@@ -4,6 +4,7 @@ import java.io.IOException
 import java.security.SecureRandom
 import java.util.zip.CRC32
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
@@ -17,13 +18,17 @@ import javax.crypto.spec.SecretKeySpec
  * The AES and CMAC keys are derived from the seed with sead::Random and a fixed key table.
  *
  * Coursebot thumbnails (course_thumb_XXX.btl) use the same scheme with their own key table and no
- * header: a JPEG padded to 0x1BFD0 bytes, encrypted, then IV | random seed | AES-CMAC.
+ * header, around 0x1BFD0 bytes of: a JPEG padded to 0x1BF9C bytes | that size (u32) |
+ * HMAC-SHA256 of the padded JPEG | the 16-byte seed of the HMAC key (derived like the AES keys).
+ * The game rejects a thumbnail without a valid HMAC and reports the course as corrupted.
  */
 object CourseCrypto {
     const val DECRYPTED_SIZE = 0x5BFC0
     const val FILE_SIZE = 0x10 + DECRYPTED_SIZE + 0x30
     const val THUMBNAIL_SIZE = 0x1BFD0
     const val THUMBNAIL_FILE_SIZE = THUMBNAIL_SIZE + 0x30
+    /** Room for the JPEG inside a thumbnail, before its HMAC trailer. */
+    const val THUMBNAIL_JPEG_SIZE = 0x1BF9C
 
     private val random = SecureRandom()
 
@@ -49,8 +54,29 @@ object CourseCrypto {
     /** Encrypts a JPEG into a course_thumb_XXX.btl file; null if it isn't a JPEG or doesn't fit. */
     fun encryptThumbnail(jpeg: ByteArray): ByteArray? {
         val isJpeg = jpeg.size > 4 && jpeg[0] == 0xFF.toByte() && jpeg[1] == 0xD8.toByte()
-        if (!isJpeg || jpeg.size > THUMBNAIL_SIZE) return null
-        return seal(THUMBNAIL_KEY_TABLE, jpeg.copyOf(THUMBNAIL_SIZE))
+        if (!isJpeg || jpeg.size > THUMBNAIL_JPEG_SIZE) return null
+        val plain = jpeg.copyOf(THUMBNAIL_SIZE)
+        putLe32(plain, THUMBNAIL_JPEG_SIZE, THUMBNAIL_JPEG_SIZE)
+        val seed = ByteArray(16).also(random::nextBytes)
+        thumbnailHmac(plain, seed).copyInto(plain, THUMBNAIL_JPEG_SIZE + 4)
+        seed.copyInto(plain, THUMBNAIL_JPEG_SIZE + 4 + 32)
+        return seal(THUMBNAIL_KEY_TABLE, plain)
+    }
+
+    /** True if a decrypted thumbnail's HMAC trailer is valid (the game checks it). */
+    fun thumbnailTrailerValid(plain: ByteArray): Boolean {
+        if (plain.size != THUMBNAIL_SIZE || le32(plain, THUMBNAIL_JPEG_SIZE) != THUMBNAIL_JPEG_SIZE) return false
+        val seed = plain.copyOfRange(THUMBNAIL_JPEG_SIZE + 36, THUMBNAIL_SIZE)
+        return thumbnailHmac(plain, seed).contentEquals(plain.copyOfRange(THUMBNAIL_JPEG_SIZE + 4, THUMBNAIL_JPEG_SIZE + 36))
+    }
+
+    private fun thumbnailHmac(plain: ByteArray, seed: ByteArray): ByteArray {
+        val key = createKey(THUMBNAIL_KEY_TABLE, SeadRandom(seed))
+        return Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(key, "HmacSHA256"))
+            update(plain, 0, THUMBNAIL_JPEG_SIZE)
+            doFinal()
+        }
     }
 
     /** Decrypts a course_thumb_XXX.btl file into the padded JPEG; throws if the file is damaged. */

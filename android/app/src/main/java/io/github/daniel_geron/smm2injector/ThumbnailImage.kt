@@ -35,7 +35,7 @@ object ThumbnailImage {
             for (quality in listOf(90, 80, 65, 50)) {
                 val out = ByteArrayOutputStream()
                 bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                if (out.size() <= CourseCrypto.THUMBNAIL_SIZE) return out.toByteArray()
+                if (out.size() <= CourseCrypto.THUMBNAIL_JPEG_SIZE) return out.toByteArray()
             }
             return null
         } finally {
