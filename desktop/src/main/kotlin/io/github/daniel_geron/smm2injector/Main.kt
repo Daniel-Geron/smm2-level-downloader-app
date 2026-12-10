@@ -310,6 +310,8 @@ private fun DownloadTab(vm: MainViewModel) {
                 "when it saves. You'll be warned if it's still running."
         )
         SmallNote("Levels are downloaded through the MariOver API by TheGreatRambler.")
+
+        IntroSection(vm)
     }
 
     if (showSlotPicker) {
@@ -371,6 +373,32 @@ private fun ThumbnailSection(vm: MainViewModel) {
         }
     }
     if (showHelp) ThumbnailHelpDialog(onDismiss = { showHelp = false })
+}
+
+/** Skipping the animation that plays when the game starts. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IntroSection(vm: MainViewModel) {
+    SmmSection("Game intro") {
+        SmallNote(
+            if (vm.introSkipped) {
+                "The intro is skipped: Super Mario Maker 2 goes straight to the title screen."
+            } else {
+                "Skip the animation that plays every time Super Mario Maker 2 starts, and go straight to the " +
+                    "title screen. This adds a small mod to ${vm.emulatorName}, made from your own RomFS dump " +
+                    "of the game" + (if (vm.hasIntroLayout) " (already imported)." else "; you'll be asked for the romfs folder.")
+            }
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (vm.introSkipped) {
+                SmmButton("Bring back intro", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = vm::restoreIntro)
+            } else {
+                SmmButton(if (vm.hasIntroLayout) "Skip intro" else "Skip intro…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = {
+                    if (vm.hasIntroLayout) vm.skipIntro() else pickRomFsFolder()?.let(vm::skipIntro)
+                })
+            }
+        }
+    }
 }
 
 /** A guide to the Coursebot picture options and importing the game's graphics. */

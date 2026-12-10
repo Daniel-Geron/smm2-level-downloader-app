@@ -15,6 +15,7 @@ import io.github.daniel_geron.smm2injector.archive.ArchiveLevel
 import io.github.daniel_geron.smm2injector.archive.CourseCode
 import io.github.daniel_geron.smm2injector.archive.CourseCrypto
 import io.github.daniel_geron.smm2injector.archive.GameGraphics
+import io.github.daniel_geron.smm2injector.archive.IntroSkip
 import io.github.daniel_geron.smm2injector.archive.LevelArchive
 import io.github.daniel_geron.smm2injector.archive.LevelNames
 import io.github.daniel_geron.smm2injector.archive.ThumbnailMode
@@ -85,6 +86,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var gameGraphics: GameGraphics? = GameGraphics.open(graphicsFile)
     var hasGameGraphics by mutableStateOf(gameGraphics != null)
         private set
+    /** Whether the imported graphics include the boot layout needed to skip the intro. */
+    var hasIntroLayout by mutableStateOf(gameGraphics?.hasIntroLayout() == true)
+        private set
+
+    /** Whether the "Skip intro" mod is installed in Eden. */
+    var introSkipped by mutableStateOf(false)
+        private set
 
     /** Shown once, on the first launch. */
     var showWelcome by mutableStateOf(!store.welcomeShown)
@@ -120,6 +128,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             treeUri = savedTree
             saveLocation = store.saveLocation
             if (saveLocation == null) scanForSaves() else refreshSaveFiles()
+            refreshIntroSkip()
         }
     }
 
@@ -136,6 +145,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.treeUri = uri
         setSave(null)
         scanForSaves()
+        refreshIntroSkip()
     }
 
     fun scanForSaves() {
@@ -305,8 +315,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     busyMessage = "Reading the game's graphics… ${done * 100 / total}%"
                 }
             } finally {
-                gameGraphics = GameGraphics.open(graphicsFile)
-                hasGameGraphics = gameGraphics != null
+                reopenGameGraphics()
             }
             dialog = DialogState.Success(
                 "Level sketches will now use the game's own graphics (3D World levels still use simple shapes). " +
@@ -323,8 +332,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 (resolver.openInputStream(source) ?: throw java.io.IOException("Couldn't open that file")).use { GameGraphics.install(it, graphicsFile) }
             } finally {
-                gameGraphics = GameGraphics.open(graphicsFile)
-                hasGameGraphics = gameGraphics != null
+                reopenGameGraphics()
             }
             dialog = DialogState.Success("Level sketches will now use the game's own graphics (3D World levels still use simple shapes).")
         }
@@ -332,9 +340,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeGameGraphics() {
         gameGraphics?.close()
-        gameGraphics = null
         graphicsFile.delete()
-        hasGameGraphics = false
+        reopenGameGraphics()
+    }
+
+    private fun reopenGameGraphics() {
+        gameGraphics = GameGraphics.open(graphicsFile)
+        hasGameGraphics = gameGraphics != null
+        hasIntroLayout = gameGraphics?.hasIntroLayout() == true
+    }
+
+    // ---------------------------------------------------------------- intro
+
+    /** The mod's folder in Eden, and where the layout goes inside it. */
+    private val introModDir = listOf("load", SMM2_TITLE_ID, IntroSkip.MOD_NAME)
+    private val introLayoutDir = introModDir + listOf("romfs") + IntroSkip.LAYOUT_PATH.split('/').dropLast(1)
+    private val introLayoutName = IntroSkip.LAYOUT_PATH.substringAfterLast('/')
+
+    private fun refreshIntroSkip() {
+        val uri = treeUri ?: return
+        viewModelScope.launch {
+            introSkipped = withContext(Dispatchers.IO) {
+                runCatching {
+                    val tree = SafTree(resolver, uri)
+                    tree.dir(introLayoutDir, create = false)?.let { id -> tree.list(id).any { it.name == introLayoutName } } == true
+                }.getOrDefault(false)
+            }
+        }
+    }
+
+    /** Installs the mod that skips the game's intro, made from the boot layout in the imported graphics. */
+    fun skipIntro() {
+        val uri = treeUri ?: return showError("Select Eden's folder first.")
+        runTask("Skipping the intro…") {
+            val layout = gameGraphics?.introLayout() ?: throw java.io.IOException(
+                "Skipping the intro needs a file from your copy of the game. Import the game graphics " +
+                    "again (under Coursebot picture), saved with Save for phone… in the latest PC app."
+            )
+            val tree = SafTree(resolver, uri)
+            if (!tree.isEdenRoot()) throw java.io.IOException(
+                "To add the mod, the app needs Eden's main folder (the one with the nand folder in it). " +
+                    "Select Eden's folder again and choose that folder itself."
+            )
+            val dir = tree.dir(introLayoutDir, create = true)!!
+            tree.writeFile(dir, tree.list(dir), introLayoutName, IntroSkip.patch(layout))
+            introSkipped = true
+            dialog = DialogState.Success(
+                "Super Mario Maker 2 will now go straight to the title screen. This is a mod called " +
+                    "\"${IntroSkip.MOD_NAME}\" in Eden (Add-ons), so you can also turn it off there."
+            )
+        }
+    }
+
+    /** Removes the "Skip intro" mod. */
+    fun restoreIntro() {
+        val uri = treeUri ?: return
+        runTask("Bringing back the intro…") {
+            val tree = SafTree(resolver, uri)
+            tree.dir(introModDir, create = false)?.let(tree::delete)
+            introSkipped = false
+        }
     }
 
     fun useSavedLevel(code: String) {

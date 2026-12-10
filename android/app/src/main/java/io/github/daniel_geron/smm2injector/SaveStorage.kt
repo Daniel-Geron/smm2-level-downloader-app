@@ -153,6 +153,29 @@ class SafTree(private val resolver: ContentResolver, val treeUri: Uri) {
         }
     }
 
+    /** Whether the picked folder is Eden's main folder (the one with "nand" in it). */
+    fun isEdenRoot(): Boolean = list(rootDocId).any { it.isDir && it.name == "nand" }
+
+    /** The folder at [path] below the picked folder, created if [create] is set; null if it doesn't exist. */
+    fun dir(path: List<String>, create: Boolean): String? {
+        var id = rootDocId
+        for (name in path) {
+            val existing = list(id).firstOrNull { it.isDir && it.name.equals(name, ignoreCase = true) }?.id
+            id = existing ?: if (create) {
+                DocumentsContract.createDocument(resolver, docUri(id), Document.MIME_TYPE_DIR, name)
+                    ?.let { DocumentsContract.getDocumentId(it) }
+                    ?: throw IOException("Couldn't create the folder $name")
+            } else {
+                return null
+            }
+        }
+        return id
+    }
+
+    fun delete(docId: String) {
+        if (!DocumentsContract.deleteDocument(resolver, docUri(docId))) throw IOException("Couldn't delete that folder")
+    }
+
     fun readFile(docId: String): ByteArray =
         resolver.openInputStream(docUri(docId))?.use { it.readBytes() }
             ?: throw FileNotFoundException("Couldn't open file for reading")

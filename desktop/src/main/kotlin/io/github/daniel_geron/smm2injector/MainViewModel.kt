@@ -9,6 +9,7 @@ import io.github.daniel_geron.smm2injector.archive.ArchiveLevel
 import io.github.daniel_geron.smm2injector.archive.CourseCode
 import io.github.daniel_geron.smm2injector.archive.CourseCrypto
 import io.github.daniel_geron.smm2injector.archive.GameGraphics
+import io.github.daniel_geron.smm2injector.archive.IntroSkip
 import io.github.daniel_geron.smm2injector.archive.RomFs
 import io.github.daniel_geron.smm2injector.archive.LevelArchive
 import io.github.daniel_geron.smm2injector.archive.LevelNames
@@ -86,6 +87,13 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
     private val graphicsFile = File(appDir, "game-graphics.zip")
     private var gameGraphics: GameGraphics? = GameGraphics.open(graphicsFile)
     var hasGameGraphics by mutableStateOf(gameGraphics != null)
+        private set
+    /** Whether the imported graphics include the boot layout needed to skip the intro. */
+    var hasIntroLayout by mutableStateOf(gameGraphics?.hasIntroLayout() == true)
+        private set
+
+    /** Whether the "Skip intro" mod is installed in the emulator. */
+    var introSkipped by mutableStateOf(false)
         private set
 
     /** Shown once, on the first launch. */
@@ -188,6 +196,7 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
         saveFileNames = emptySet()
         history = store.loadHistory(location)
         if (location != null) refreshSaveFiles()
+        introSkipped = introModFile()?.isFile == true
     }
 
     fun refreshSaveFiles() {
@@ -328,24 +337,29 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
 
     /** Reads the game's graphics from [dir], the user's RomFS dump (or a folder around it). */
     fun importGameGraphics(dir: File) {
-        val root = listOf(dir, File(dir, "romfs"), File(dir, "01009B90006DC000/romfs"), File(dir, "dump/01009B90006DC000/romfs"))
-            .firstOrNull { File(it, "Model").isDirectory } ?: dir
+        val romfs = romFsAt(dir)
         runTask("Reading the game's graphics…") {
             gameGraphics?.close()
             gameGraphics = null
             try {
-                GameGraphics.import(RomFs { path -> File(root, path).takeIf { it.isFile }?.readBytes() }, graphicsFile) { done, total ->
+                GameGraphics.import(romfs, graphicsFile) { done, total ->
                     busyMessage = "Reading the game's graphics… ${done * 100 / total}%"
                 }
             } finally {
-                gameGraphics = GameGraphics.open(graphicsFile)
-                hasGameGraphics = gameGraphics != null
+                reopenGameGraphics()
             }
             dialog = DialogState.Success(
                 "Level sketches will now use the game's own graphics (3D World levels still use simple shapes). " +
                     "You can delete the RomFS dump now if you like; the graphics were copied into the app."
             )
         }
+    }
+
+    /** The user's RomFS dump at [dir], or in a folder around it. */
+    private fun romFsAt(dir: File): RomFs {
+        val root = listOf(dir, File(dir, "romfs"), File(dir, "01009B90006DC000/romfs"), File(dir, "dump/01009B90006DC000/romfs"))
+            .firstOrNull { File(it, "Model").isDirectory } ?: dir
+        return RomFs { path -> File(root, path).takeIf { it.isFile }?.readBytes() }
     }
 
     /** Installs a graphics file saved by the PC app ("Save for phone…"). */
@@ -356,8 +370,7 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
             try {
                 (source.inputStream()).use { GameGraphics.install(it, graphicsFile) }
             } finally {
-                gameGraphics = GameGraphics.open(graphicsFile)
-                hasGameGraphics = gameGraphics != null
+                reopenGameGraphics()
             }
             dialog = DialogState.Success("Level sketches will now use the game's own graphics (3D World levels still use simple shapes).")
         }
@@ -377,9 +390,77 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
 
     fun removeGameGraphics() {
         gameGraphics?.close()
-        gameGraphics = null
         graphicsFile.delete()
-        hasGameGraphics = false
+        reopenGameGraphics()
+    }
+
+    private fun reopenGameGraphics() {
+        gameGraphics = GameGraphics.open(graphicsFile)
+        hasGameGraphics = gameGraphics != null
+        hasIntroLayout = gameGraphics?.hasIntroLayout() == true
+    }
+
+    // ---------------------------------------------------------------- intro
+
+    /**
+     * Where the "Skip intro" mod goes: Eden's load folder or Ryujinx's mods folder, found from the
+     * save folder. Null if there's no save yet.
+     */
+    private fun introModFile(): File? {
+        val emulator = emulator ?: return null
+        val marker = if (emulator == Emulator.EDEN) "nand" else "bis"
+        var dir: File? = saveLocation?.dir ?: emulatorRoot ?: return null
+        while (dir != null && !File(dir, marker).isDirectory) dir = dir.parentFile
+        if (dir == null) return null
+        val mods = when (emulator) {
+            Emulator.EDEN -> File(dir, "load/01009B90006DC000")
+            Emulator.RYUJINX -> File(dir, "mods/contents/01009b90006dc000")
+        }
+        return File(mods, "${IntroSkip.MOD_NAME}/romfs/${IntroSkip.LAYOUT_PATH}")
+    }
+
+    /**
+     * Installs the mod that skips the game's intro. It's made from the game's own boot layout, read
+     * from the user's RomFS dump: from the imported graphics, or from [romfsDir] (which also imports
+     * the graphics).
+     */
+    fun skipIntro(romfsDir: File? = null) {
+        val target = introModFile()
+        if (target == null) {
+            showError("Select your Super Mario Maker 2 save first, so the app knows where $emulatorName keeps its mods.")
+            return
+        }
+        runTask("Skipping the intro…") {
+            if (romfsDir != null) {
+                gameGraphics?.close()
+                gameGraphics = null
+                try {
+                    GameGraphics.import(romFsAt(romfsDir), graphicsFile) { done, total ->
+                        busyMessage = "Reading the game's files… ${done * 100 / total}%"
+                    }
+                } finally {
+                    reopenGameGraphics()
+                }
+            }
+            val layout = gameGraphics?.introLayout()
+                ?: throw java.io.IOException("The boot layout wasn't found in that RomFS dump.")
+            target.parentFile.mkdirs()
+            target.writeBytes(IntroSkip.patch(layout))
+            introSkipped = true
+            dialog = DialogState.Success(
+                "Super Mario Maker 2 will now go straight to the title screen. This is a mod called " +
+                    "\"${IntroSkip.MOD_NAME}\" in $emulatorName, so you can also turn it off there.\n\n" +
+                    "If $emulatorName is open, restart the game for it to take effect."
+            )
+        }
+    }
+
+    /** Removes the "Skip intro" mod. */
+    fun restoreIntro() {
+        val target = introModFile() ?: return
+        // The mod's own folder: <mods>/Skip intro, above romfs/Layout.
+        target.parentFile?.parentFile?.parentFile?.takeIf { it.name == IntroSkip.MOD_NAME }?.deleteRecursively()
+        introSkipped = target.isFile
     }
 
     fun useSavedLevel(code: String) {

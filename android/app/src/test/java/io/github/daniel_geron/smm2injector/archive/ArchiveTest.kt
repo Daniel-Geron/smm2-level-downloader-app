@@ -180,3 +180,39 @@ class RemoteArchiveTest {
         }
     }
 }
+
+class IntroSkipTest {
+    @Test
+    fun yaz0BackReferences() {
+        // "abcabcabcX": 3 literals, a back-reference (distance 3, length 6), then a literal.
+        val data = byteArrayOf(
+            'Y'.code.toByte(), 'a'.code.toByte(), 'z'.code.toByte(), '0'.code.toByte(), 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0,
+            0b11101000.toByte(), 'a'.code.toByte(), 'b'.code.toByte(), 'c'.code.toByte(), 0x40, 0x02, 'X'.code.toByte(),
+        )
+        assertEquals("abcabcabcX", String(Yaz0.decompress(data)))
+    }
+
+    @Test
+    fun yaz0Uncompressed() {
+        val data = ByteArray(1000) { (it * 7).toByte() }
+        assertArrayEquals(data, Yaz0.decompress(Yaz0.storeUncompressed(data)))
+    }
+
+    /** Runs with SMM2_ROMFS set to a RomFS dump of the game. */
+    @Test
+    fun patchesBootLayout() {
+        val file = System.getenv("SMM2_ROMFS")?.let { File(it, IntroSkip.LAYOUT_PATH) }
+        assumeTrue(file?.isFile == true)
+        val patched = IntroSkip.patch(file!!.readBytes())
+        System.getenv("SMM2_INTRO_EXPECTED")?.let { assertArrayEquals(File(it).readBytes(), patched) }
+        val outer = Yaz0.decompress(patched)
+        val inner = Sarc.read(outer).getValue("Boot_BootScene_00.arc")
+        for ((name, bflan) in Sarc.read(inner)) {
+            if (!name.endsWith(".bflan")) continue
+            val p = String(bflan, Charsets.ISO_8859_1).indexOf("pai1")
+            val frames = (bflan[p + 8].toInt() and 0xFF) or ((bflan[p + 9].toInt() and 0xFF) shl 8)
+            val kept = name.endsWith("_Loop.bflan") || name.endsWith("_InMain.bflan")
+            assertTrue(name, if (kept) frames > 1 else frames == 1)
+        }
+    }
+}

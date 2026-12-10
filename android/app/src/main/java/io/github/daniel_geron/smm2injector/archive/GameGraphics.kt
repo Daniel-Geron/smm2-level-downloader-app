@@ -23,7 +23,7 @@ fun interface RomFs {
  *
  * Holds, per game style (the 2D ones; 3D World uses 3D models, so it isn't supported): the
  * tilesets for each theme by day and night, the backgrounds, a few animated tiles and one frame
- * of each object's sprite.
+ * of each object's sprite. Also keeps the boot-scene layout, for skipping the intro.
  */
 class GameGraphics private constructor(private val zip: ZipFile) : Closeable {
     private val cache = HashMap<String, Sprite?>()
@@ -49,6 +49,11 @@ class GameGraphics private constructor(private val zip: ZipFile) : Closeable {
 
     fun obj(style: String, model: String): Sprite? = sprite("obj/$style/$model")
 
+    /** The game's boot-scene layout, for [IntroSkip]. Null for graphics imported by older versions. */
+    fun hasIntroLayout(): Boolean = zip.getEntry(INTRO_ENTRY) != null
+
+    fun introLayout(): ByteArray? = zip.getEntry(INTRO_ENTRY)?.let { e -> zip.getInputStream(e).use { it.readBytes() } }
+
     override fun close() = zip.close()
 
     companion object {
@@ -63,6 +68,8 @@ class GameGraphics private constructor(private val zip: ZipFile) : Closeable {
 
         /** Tileset and sprite pixels per tile, as stored (NSMBU's are halved when imported). */
         fun pixelsPerTile(style: String) = if (style == "WU") 32 else 16
+
+        private const val INTRO_ENTRY = "intro/boot-layout.szs"
 
         private val ANIMS = listOf("toge", "conveyor", "block_hatena", "coin")
 
@@ -113,6 +120,12 @@ class GameGraphics private constructor(private val zip: ZipFile) : Closeable {
                 zip.putNextEntry(ZipEntry("version"))
                 zip.write(VERSION.toString().toByteArray())
                 zip.closeEntry()
+
+                romfs.read(IntroSkip.LAYOUT_PATH)?.let { layout ->
+                    zip.putNextEntry(ZipEntry(INTRO_ENTRY))
+                    zip.write(layout)
+                    zip.closeEntry()
+                }
 
                 for (style in STYLES) {
                     for (theme in THEMES) for (suffix in listOf("", "_D")) {

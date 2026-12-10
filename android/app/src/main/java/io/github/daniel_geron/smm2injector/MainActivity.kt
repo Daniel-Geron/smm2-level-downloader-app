@@ -359,6 +359,8 @@ private fun DownloadTab(vm: MainViewModel) {
             )
         }
         SmallNote("Levels are downloaded through the MariOver API by TheGreatRambler.")
+
+        IntroSection(vm)
     }
 
     if (showSlotPicker) {
@@ -389,6 +391,34 @@ private fun ServerBanner(vm: MainViewModel) {
 }
 
 /** An opened course, laid out like the course details in the game. */
+
+/** Skipping the animation that plays when the game starts. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IntroSection(vm: MainViewModel) {
+    val pickGraphicsFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importGameGraphicsFile(uri)
+    }
+    SmmSection("Game intro") {
+        SmallNote(
+            when {
+                vm.introSkipped -> "The intro is skipped: Super Mario Maker 2 goes straight to the title screen."
+                vm.hasIntroLayout -> "Skip the animation that plays every time Super Mario Maker 2 starts, and go " +
+                    "straight to the title screen. This adds a small mod to Eden, made from your own copy of the game."
+                else -> "Skip the animation that plays every time Super Mario Maker 2 starts. This needs a file " +
+                    "from your own copy of the game: in the PC app, use your RomFS dump and click Save for phone… " +
+                    "under Coursebot picture, then import that file here."
+            }
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                vm.introSkipped -> SmmButton("Bring back intro", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = vm::restoreIntro)
+                vm.hasIntroLayout -> SmmButton("Skip intro", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null && vm.treeUri != null, onClick = vm::skipIntro)
+                else -> SmmButton("Import graphics file…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = { pickGraphicsFile.launch(arrayOf("*/*")) })
+            }
+        }
+    }
+}
 
 /** What Coursebot shows for an injected level. */
 @OptIn(ExperimentalLayoutApi::class)
