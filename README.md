@@ -31,7 +31,7 @@ You can also browse an archive of 26.6 million levels (everything uploaded up to
 ![Features](docs/readme/features.jpg)
 
 # Setup
-1) Download `smm2_level_downloader_injector_1.7.1.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
+1) Download `smm2_level_downloader_injector_1.7.2.apk` from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest) on your phone and install it (you may need to allow installing apps from unknown sources), or [build it yourself](#building-the-apk)
 2) In Eden, start Super Mario Maker 2 once so the game creates its save, then close Eden completely (swipe it away from recent apps)
 3) Open **SMM2 Level Injector** and tap **Select Eden folder**. The file picker opens on Eden's files; tap **Use this folder**, then **Allow**. If it doesn't open there, tap the ☰ menu in the picker and choose **Eden**
 4) The app finds your Super Mario Maker 2 save automatically
@@ -91,7 +91,7 @@ The app doesn't include any of Nintendo's graphics, but it can draw sketches wit
 2) Copy that file to your phone (USB, cloud storage…), for example into Downloads
 3) In the Android app, under **Coursebot picture**, tap **Import graphics file…** and choose it
 
-The file contains graphics from your copy of the game, so keep it to yourself. If you already have a whole `romfs` folder on your phone, **Use RomFS folder…** reads it directly instead.
+**What's the graphics file?** `smm2-game-graphics.zip` is a zip file the PC app makes from your RomFS dump. It holds what the apps need from the game, already converted: the tiles, backgrounds and sprites for level sketches, and the game's boot screen for [skipping the intro](#skipping-the-games-intro). Import it as it is: don't unzip it, add files to it, or zip up a RomFS folder yourself. You only need to import it once, for both features. The file contains graphics from your copy of the game, so keep it to yourself. If you already have a whole `romfs` folder on your phone, **Use RomFS folder…** reads it directly instead.
 
 This works for Super Mario Bros., Super Mario Bros. 3, Super Mario World and New Super Mario Bros. U levels. Super Mario 3D World uses 3D models instead of sprites, so those levels are still drawn with shapes. **Remove game graphics** deletes the copy.
 
@@ -113,9 +113,9 @@ The apps can skip the animation that plays every time Super Mario Maker 2 starts
 It works by adding a small mod to the emulator, made from the game's own boot screen with its intro animations cut to one frame. The file comes from your own RomFS dump (the same one used for [the game's graphics](#sketches-with-the-games-graphics-optional)), so nothing from the game is included in the app.
 
 * **PC:** at the bottom of the **Download** tab, under **Game intro**, click **Skip intro…** and choose your `romfs` folder (it's not asked again if you already imported the game graphics)
-* **Android:** in the PC app, import your RomFS dump and click **Save for phone…** under **Coursebot picture**, then import that file in the Android app. Under **Game intro**, tap **Skip intro**. The app needs Eden's main folder for this (the one with `nand` in it)
+* **Android:** in the PC app, import your RomFS dump and click **Save for phone…** under **Coursebot picture**. In the Android app, tap **Import graphics file…** under **Game intro** and choose that file: the intro skip is installed right away (if the graphics are already imported, just tap **Skip intro**). The app needs Eden's main folder for this (the one with `nand` in it)
 
-**Bring back intro** removes the mod. It appears as **Skip intro** in the emulator's mod list (Eden: right-click the game → **Configure Game** → **Add-Ons**; Ryujinx: **Manage Mods**), so you can also turn it off there. If you imported the game graphics before version 1.7, import them again (and on Android, save a new file for the phone); older imports don't include the boot screen.
+**Bring back intro** removes the mod. It appears as **Skip intro** in the emulator's mod list (Eden: right-click the game → **Configure Game** → **Add-Ons**; Ryujinx: **Manage Mods**), so you can also turn it off there. Graphics files saved by PC app versions before 1.4 don't include the boot screen, so importing them again on the phone won't help. Update the PC app and open it: it adds the boot screen by itself if your RomFS dump is still where you imported it from (or in Eden's dump folder). Then click **Save for phone…** again and import the new file.
 
 Both apps show whether it worked: **Game graphics imported ✓** under **Coursebot picture**, and **Intro skip installed ✓** under **Game intro**, with where the mod was saved. If it says installed but the intro still plays, check that **Skip intro** is turned on in the emulator's mod list (on Android: long-press the game → **Add-ons**), and fully close and reopen the emulator.
 
@@ -148,8 +148,8 @@ It then writes the downloaded level as `course_data_XXX.bcd` into that folder. I
 The PC app works like the Android app (same tabs: Download, Archive, Saved and Backups), but you choose which emulator to use: **Eden** or **Ryujinx**.
 
 1) Download one of these from the [latest release](https://github.com/Daniel-Geron/smm2-level-downloader-app/releases/latest):
-    * `SMM2-Level-Downloader-1.4.1.msi`: installer, adds a Start menu shortcut (no admin rights needed)
-    * `SMM2-Level-Downloader-1.4.1-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
+    * `SMM2-Level-Downloader-1.4.2.msi`: installer, adds a Start menu shortcut (no admin rights needed)
+    * `SMM2-Level-Downloader-1.4.2-portable.zip`: extract it anywhere and run `SMM2 Level Downloader.exe`
 
     Windows may show a SmartScreen warning because the app isn't signed; click **More info** → **Run anyway**
 2) Start Super Mario Maker 2 in your emulator once so the game creates its save, then close the emulator

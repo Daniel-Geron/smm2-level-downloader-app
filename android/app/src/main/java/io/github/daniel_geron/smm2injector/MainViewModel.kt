@@ -328,7 +328,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Installs a graphics file saved by the PC app ("Save for phone…"). */
-    fun importGameGraphicsFile(source: Uri) {
+    /** Installs a graphics file saved by the PC app; [thenSkipIntro] also installs the intro skip with it. */
+    fun importGameGraphicsFile(source: Uri, thenSkipIntro: Boolean = false) {
         runTask("Importing the game graphics…") {
             gameGraphics?.close()
             gameGraphics = null
@@ -337,7 +338,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 reopenGameGraphics()
             }
-            dialog = DialogState.Success("Level sketches will now use the game's own graphics (3D World levels still use simple shapes).")
+            when {
+                thenSkipIntro && hasIntroLayout -> installIntroSkip()
+                thenSkipIntro -> throw java.io.IOException(OLD_GRAPHICS_FILE)
+                hasIntroLayout -> dialog = DialogState.Success(
+                    "Level sketches will now use the game's own graphics (3D World levels still use simple shapes). " +
+                        "You can also skip the game's intro now, under Game intro."
+                )
+                else -> dialog = DialogState.Success(
+                    "Level sketches will now use the game's own graphics (3D World levels still use simple shapes).\n\n" +
+                        "This file was saved by an older PC app, so it can't skip the game's intro. To get that too, " +
+                        "update the PC app, open it, click Save for phone… again and import the new file."
+                )
+            }
         }
     }
 
@@ -379,12 +392,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Installs the mod that skips the game's intro, made from the boot layout in the imported graphics. */
     fun skipIntro() {
-        val uri = treeUri ?: return showError("Select Eden's folder first.")
-        runTask("Skipping the intro…") {
-            val layout = gameGraphics?.introLayout() ?: throw java.io.IOException(
-                "Skipping the intro needs a file from your copy of the game. Import the game graphics " +
-                    "again (under Coursebot picture), saved with Save for phone… in the latest PC app."
-            )
+        if (treeUri == null) return showError("Select Eden's folder first.")
+        runTask("Skipping the intro…") { installIntroSkip() }
+    }
+
+    private fun installIntroSkip() {
+        val uri = treeUri ?: throw java.io.IOException("Select Eden's folder first.")
+        run {
+            val layout = gameGraphics?.introLayout() ?: throw java.io.IOException(OLD_GRAPHICS_FILE)
             val tree = SafTree(resolver, uri)
             if (!tree.isEdenRoot()) throw java.io.IOException(
                 "To add the mod, the app needs Eden's main folder (the one with the nand folder in it). " +
@@ -405,6 +420,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     "still plays, check that it's turned on in Eden: long-press Super Mario Maker 2 → Add-ons."
             )
         }
+    }
+
+    private companion object {
+        const val OLD_GRAPHICS_FILE = "That graphics file was saved by an older PC app (before version 1.4), when it didn't " +
+            "include the game's boot screen yet, so it can't skip the intro. Importing it again won't change that.\n\n" +
+            "To fix it: update the PC app to the latest version and open it (it adds the boot screen by itself if " +
+            "your RomFS dump is still there), click Save for phone… under Coursebot picture, and import the new file here."
     }
 
     /** Removes the "Skip intro" mod. */

@@ -179,6 +179,31 @@ class GameGraphics private constructor(private val zip: ZipFile) : Closeable {
             if (!tmp.renameTo(dest)) throw IOException("Couldn't save the graphics file")
         }
 
+        /**
+         * Adds the boot-scene [layout] to graphics imported by an older version, which didn't keep it.
+         * [file] must not be open.
+         */
+        fun addIntroLayout(file: File, layout: ByteArray) {
+            IntroSkip.patch(layout) // Throws if it isn't the right file.
+            val tmp = File(file.path + ".tmp")
+            ZipFile(file).use { src ->
+                ZipOutputStream(tmp.outputStream().buffered()).use { out ->
+                    out.setLevel(Deflater.BEST_SPEED)
+                    for (entry in src.entries()) {
+                        if (entry.name == INTRO_ENTRY) continue
+                        out.putNextEntry(ZipEntry(entry.name))
+                        src.getInputStream(entry).use { it.copyTo(out) }
+                        out.closeEntry()
+                    }
+                    out.putNextEntry(ZipEntry(INTRO_ENTRY))
+                    out.write(layout)
+                    out.closeEntry()
+                }
+            }
+            if (!file.delete()) throw IOException("Couldn't replace the old graphics file")
+            if (!tmp.renameTo(file)) throw IOException("Couldn't save the graphics file")
+        }
+
         /** Suggested name for a copy of the graphics saved to move them to another device. */
         const val EXPORT_NAME = "smm2-game-graphics.zip"
 

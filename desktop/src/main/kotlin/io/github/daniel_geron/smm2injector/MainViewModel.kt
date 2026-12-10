@@ -85,6 +85,8 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
 
     /** The game's graphics imported from the user's RomFS dump, used for level sketches. */
     private val graphicsFile = File(appDir, "game-graphics.zip")
+    /** Where the RomFS dump was imported from, to add files later versions need. */
+    private val romFsPathFile = File(appDir, "romfs-path.txt")
     private var gameGraphics: GameGraphics? = GameGraphics.open(graphicsFile)
     var hasGameGraphics by mutableStateOf(gameGraphics != null)
         private set
@@ -126,6 +128,7 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
     init {
         checkServer()
         emulator?.let { selectEmulator(it) }
+        addMissingIntroLayout()
     }
 
     // ---------------------------------------------------------------- save folder
@@ -364,11 +367,41 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
         }
     }
 
-    /** The user's RomFS dump at [dir], or in a folder around it. */
+    /** The user's RomFS dump at [dir], or in a folder around it. Remembered for [addMissingIntroLayout]. */
     private fun romFsAt(dir: File): RomFs {
         val root = listOf(dir, File(dir, "romfs"), File(dir, "01009B90006DC000/romfs"), File(dir, "dump/01009B90006DC000/romfs"))
             .firstOrNull { File(it, "Model").isDirectory } ?: dir
+        runCatching { romFsPathFile.writeText(root.absolutePath) }
         return RomFs { path -> File(root, path).takeIf { it.isFile }?.readBytes() }
+    }
+
+    /**
+     * Graphics imported before v1.7 don't have the boot layout needed to skip the intro. If the RomFS
+     * dump is still where it was imported from (or in the emulators' dump folders), add it quietly,
+     * so the user doesn't have to import everything again.
+     */
+    private fun addMissingIntroLayout() {
+        if (!hasGameGraphics || hasIntroLayout) return
+        viewModelScope.launch {
+            val layout = withContext(Dispatchers.IO) {
+                val dumps = buildList {
+                    runCatching { romFsPathFile.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { add(File(it)) }
+                    emulatorRoot?.let { add(File(it, "dump/01009B90006DC000/romfs")) }
+                    for (e in Emulator.entries) for (d in e.defaultDataDirs) add(File(d, "dump/01009B90006DC000/romfs"))
+                }
+                dumps.map { File(it, IntroSkip.LAYOUT_PATH) }.firstOrNull { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
+            } ?: return@launch
+            if (busyMessage != null) return@launch
+            busyMessage = "Updating the game graphics…"
+            try {
+                gameGraphics?.close()
+                gameGraphics = null
+                withContext(Dispatchers.IO) { runCatching { GameGraphics.addIntroLayout(graphicsFile, layout) } }
+            } finally {
+                reopenGameGraphics()
+                busyMessage = null
+            }
+        }
     }
 
     /** Installs a graphics file saved by the PC app ("Save for phone…"). */
@@ -391,8 +424,10 @@ class MainViewModel(private val store: AppStore, private val archive: LevelArchi
             graphicsFile.copyTo(dest, overwrite = true)
             dialog = DialogState.Success(
                 "Saved ${dest.name}. Copy it to your phone (for example into Downloads), then in the Android " +
-                    "app tap Import graphics file… under Coursebot picture.\n\nThe file has graphics from your " +
-                    "copy of the game, so keep it to yourself."
+                    "app tap Import graphics file… under Coursebot picture, or under Game intro to also skip the " +
+                    "intro right away.\n\nThe file has graphics from your copy of the game, so keep it to yourself." +
+                    (if (hasIntroLayout) "" else "\n\nThis file doesn't include the game's boot screen, so it can't skip " +
+                        "the intro: click Remove game graphics, then Use game graphics… with your RomFS dump, and save it again.")
             )
         }
     }

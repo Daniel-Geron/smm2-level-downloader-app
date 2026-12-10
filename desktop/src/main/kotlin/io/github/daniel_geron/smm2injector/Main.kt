@@ -472,6 +472,18 @@ private fun ThumbnailHelpDialog(onDismiss: () -> Unit) {
                     "Remove game graphics deletes the copy."
             )
         }
+        SmmCard(Modifier.fillMaxWidth(), color = Smm.Cream) {
+            Text("What's the graphics file?", style = MaterialTheme.typography.titleMedium, color = Smm.Orange)
+            Text(
+                "Save for phone… saves smm2-game-graphics.zip (about 20 MB): a zip with what the app needs from " +
+                    "your copy of the game, already converted: the tiles, backgrounds and sprites for level sketches, " +
+                    "and the game's boot screen for skipping the intro. The phone imports it as it is (don't unzip " +
+                    "it or add files to it), once, for both.\n\nGraphics imported by versions before 1.4 didn't keep " +
+                    "the boot screen; the app adds it by itself when your RomFS dump is still where you imported it " +
+                    "from (or in Eden's dump folder). Save for phone… again afterwards to get a file that can skip the intro.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 

@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.compose") version "1.8.2"
 }
 
-val appVersion = "1.4.1"
+val appVersion = "1.4.2"
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }

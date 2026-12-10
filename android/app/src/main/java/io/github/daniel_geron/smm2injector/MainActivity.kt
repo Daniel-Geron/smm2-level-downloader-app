@@ -397,8 +397,10 @@ private fun ServerBanner(vm: MainViewModel) {
 @Composable
 private fun IntroSection(vm: MainViewModel) {
     val pickGraphicsFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.importGameGraphicsFile(uri)
+        if (uri != null) vm.importGameGraphicsFile(uri, thenSkipIntro = true)
     }
+    var showHelp by remember { mutableStateOf(false) }
+    if (showHelp) IntroHelpDialog(onDismiss = { showHelp = false })
     SmmSection("Game intro") {
         if (vm.introSkipped) {
             Text("Intro skip installed in Eden ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
@@ -413,18 +415,24 @@ private fun IntroSection(vm: MainViewModel) {
                     "fully closed and reopened after installing it."
                 vm.hasIntroLayout -> "Skip the animation that plays every time Super Mario Maker 2 starts, and go " +
                     "straight to the title screen. This adds a small mod to Eden, made from your own copy of the game."
+                vm.hasGameGraphics -> "Your graphics file was saved by an older PC app (before version 1.4) and doesn't have " +
+                    "the game's boot screen, which skipping the intro needs. Importing it again won't help: update the " +
+                    "PC app, open it, click Save for phone… under Coursebot picture, and import that new file here. " +
+                    "The intro skip is then installed right away."
                 else -> "Skip the animation that plays every time Super Mario Maker 2 starts. This needs a file " +
                     "from your own copy of the game: in the PC app, use your RomFS dump and click Save for phone… " +
-                    "under Coursebot picture, then import that file here."
+                    "under Coursebot picture, then import that file here. The intro skip is then installed right away."
             }
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 vm.introSkipped -> SmmButton("Bring back intro", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = vm::restoreIntro)
                 vm.hasIntroLayout -> SmmButton("Skip intro", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null && vm.treeUri != null, onClick = vm::skipIntro)
-                else -> SmmButton("Import graphics file…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null, onClick = { pickGraphicsFile.launch(arrayOf("*/*")) })
+                else -> SmmButton(if (vm.hasGameGraphics) "Import new graphics file…" else "Import graphics file…", style = SmmButtonStyle.White, small = true, enabled = vm.busyMessage == null && vm.treeUri != null, onClick = { pickGraphicsFile.launch(arrayOf("*/*")) })
             }
+            SmmButton("How it works", style = SmmButtonStyle.White, small = true, onClick = { showHelp = true })
         }
+        if (vm.treeUri == null && !vm.introSkipped) SmallNote("Select Eden's folder first (at the top of this tab).", color = Smm.Orange)
     }
 }
 
@@ -435,7 +443,7 @@ private fun GameGraphicsStatus(hasGraphics: Boolean, hasIntroLayout: Boolean) {
         hasGraphics && hasIntroLayout -> Text("Game graphics imported ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
         hasGraphics -> {
             Text("Game graphics imported ✓", color = Smm.Green, fontWeight = FontWeight.ExtraBold)
-            SmallNote("This file is from an older version and can't skip the intro. Save it again from the latest PC app and import it again.")
+            SmallNote("Saved by an older PC app, so it can't skip the game's intro. See Game intro below.")
         }
         else -> Text("No game graphics imported", color = Smm.Maroon.copy(alpha = 0.6f), fontWeight = FontWeight.ExtraBold)
     }
@@ -555,6 +563,52 @@ private fun ThumbnailHelpDialog(onDismiss: () -> Unit) {
                     "Remove game graphics deletes the copy."
             )
         }
+        GraphicsFileExplanation()
+    }
+}
+
+/** What the graphics file from the PC app is, for the help dialogs. */
+@Composable
+private fun GraphicsFileExplanation() {
+    SmmCard(Modifier.fillMaxWidth(), color = Smm.Cream) {
+        Text("What's the graphics file?", style = MaterialTheme.typography.titleMedium, color = Smm.Orange)
+        Text(
+            "It's smm2-game-graphics.zip (about 20 MB), a zip file made by the PC app when you click Save for " +
+                "phone… It holds what the app needs from your copy of the game, already converted:\n" +
+                "• the tiles, backgrounds and sprites of the 2D game styles, for level sketches\n" +
+                "• the game's boot screen, for skipping the intro (only in files saved by the latest PC app)\n\n" +
+                "Import the zip as it is: don't unzip it, rename what's inside or add your own files, and don't " +
+                "use a zip of the RomFS folder instead. You only import it once; it's used for both the pictures and " +
+                "the intro. The file has graphics from your copy of the game, so keep it to yourself.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** Explains the intro skip and the graphics file it needs. */
+@Composable
+private fun IntroHelpDialog(onDismiss: () -> Unit) {
+    SmmDialog(
+        onDismissRequest = onDismiss,
+        title = "Skipping the intro",
+        onClose = onDismiss,
+        buttons = { SmmButton("Got it", highlighted = true, modifier = Modifier.weight(1f), onClick = onDismiss) },
+    ) {
+        Text(
+            "Every time Super Mario Maker 2 starts, it plays an animation where the logo is drawn on a yellow " +
+                "screen. The app can add a small mod to Eden that cuts it, so the game goes straight to the title " +
+                "screen.\n\nThe mod is made from the game's own boot screen, which the app can't include, so it comes " +
+                "from the same graphics file as the Coursebot pictures:\n" +
+                "1. On your PC, dump the RomFS of Super Mario Maker 2 (in Eden: right-click the game → Dump RomFS).\n" +
+                "2. In the latest PC app, under Coursebot picture, click Use game graphics… and choose the " +
+                "romfs folder, then Save for phone…\n" +
+                "3. Copy the file to this device and tap Import graphics file… under Game intro. The intro skip is " +
+                "installed right away.\n\n" +
+                "Then fully close Eden and start the game. If the intro still plays, check that Skip intro is turned " +
+                "on in Eden: long-press the game → Add-ons. Bring back intro removes the mod.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        GraphicsFileExplanation()
     }
 }
 
